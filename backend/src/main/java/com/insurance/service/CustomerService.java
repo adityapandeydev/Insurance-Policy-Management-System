@@ -107,6 +107,7 @@ public class CustomerService {
         // Map DTO → Entity and set user reference
         Customer customer = customerMapper.toEntity(request);
         customer.setUser(user);
+        customer.setAgent(getCurrentAuthenticatedUser());
 
         Customer savedCustomer = customerRepository.save(customer);
         log.info("Customer profile created with id: {}", savedCustomer.getId());
@@ -121,7 +122,7 @@ public class CustomerService {
         log.info("Creating customer by agent for email: {}", request.getEmail());
         User currentAgent = getCurrentAuthenticatedUser();
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(request.getEmail().toLowerCase(java.util.Locale.ROOT).trim())) {
             throw new BusinessRuleException("An account with email '" + request.getEmail() + "' already exists.");
         }
 
@@ -310,21 +311,7 @@ public class CustomerService {
      * but implementing in the service gives us more control.
      */
     private void enforceCustomerSelfAccess(Customer customer) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String currentUserEmail = auth.getName();
-
-        boolean isAdminOrAgent = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
-                            || a.getAuthority().equals("ROLE_AGENT"));
-
-        if (!isAdminOrAgent) {
-            // CUSTOMER can only access their own profile
-            if (!customer.getUser().getEmail().equals(currentUserEmail)) {
-                throw new UnauthorizedException(
-                        "Access denied. You can only view your own profile."
-                );
-            }
-        }
+        com.insurance.security.RecordAccess.requireCustomerAccess(customer);
     }
 
     /**

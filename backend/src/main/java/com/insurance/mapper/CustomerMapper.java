@@ -58,6 +58,7 @@ public interface CustomerMapper {
     @Mapping(source = "user.lastName", target = "lastName")
     @Mapping(source = "user.email", target = "email")
     @Mapping(source = "user.role", target = "role")
+    @Mapping(source = "user.enabled", target = "enabled")
     @Mapping(target = "age", expression = "java(customer.getAge())")
     @Mapping(target = "totalPolicies", ignore = true)   // set in service layer (count query)
     @Mapping(target = "totalClaims", ignore = true)      // set in service layer (count query)

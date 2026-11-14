@@ -54,6 +54,9 @@ class RiskAssessmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("admin@example.com", null,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
         User youngUser = User.builder().id(1L).email("young@email.com").build();
         youngCustomer = Customer.builder()
                 .id(1L).user(youngUser)

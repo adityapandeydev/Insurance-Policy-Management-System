@@ -19,6 +19,10 @@ import java.util.Optional;
  */
 @Repository
 public interface PolicyRepository extends JpaRepository<Policy, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Policy p WHERE p.id = :id")
+    Optional<Policy> lockById(@Param("id") Long id);
+
 
     /**
      * Finds all policies for a specific customer (paginated).

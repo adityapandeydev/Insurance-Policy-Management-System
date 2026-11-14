@@ -66,7 +66,7 @@ public class CustomerController {
      * Creates a full User and Customer profile, assigned to the agent.
      */
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_AGENT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_AGENT')")
     @Operation(summary = "Create a new customer account as an Agent")
     public ResponseEntity<ApiResponse<CustomerResponse>> createCustomerByAgent(
             @Valid @RequestBody com.insurance.dto.request.RegisterRequest request

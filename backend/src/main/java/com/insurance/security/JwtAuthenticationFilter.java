@@ -116,10 +116,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // Load full UserDetails from database by email (username)
             // This triggers a DB query: SELECT * FROM users WHERE email = ?
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
+            UserDetails userDetails;
+            try { userDetails = this.userDetailsService.loadUserByUsername(userEmail); }
+            catch (org.springframework.security.core.userdetails.UsernameNotFoundException exception) {
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             // Validate: does the token belong to this user and is it not expired?
-            if (jwtService.isTokenValid(jwt, userDetails)) {
+            if (userDetails.isEnabled() && userDetails.isAccountNonLocked() && jwtService.isTokenValid(jwt, userDetails)) {
 
                 // ─── STEP 6: Create Authentication Token ──────────────────
                 // UsernamePasswordAuthenticationToken is Spring Security's

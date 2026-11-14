@@ -43,6 +43,7 @@ public class CustomerResponse {
     private String lastName;
     private String email;
     private Role role;
+    private boolean enabled;
 
     // Summary counts (loaded via separate count queries, not lazy collections)
     private long totalPolicies;

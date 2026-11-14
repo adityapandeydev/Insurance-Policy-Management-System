@@ -83,16 +83,14 @@ public class AuthService {
         log.info("Attempting registration for email: {}", request.getEmail());
 
         // ─── Step 1: Check email uniqueness ─────────────────────────────────
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(request.getEmail().toLowerCase(java.util.Locale.ROOT).trim())) {
             throw new BusinessRuleException(
                     "An account with email '" + request.getEmail() + "' already exists."
             );
         }
 
         Role role = Role.ROLE_CUSTOMER;
-        if (request.getRole() != null && request.getRole().equalsIgnoreCase("AGENT")) {
-            role = Role.ROLE_AGENT;
-        }
+
 
         // ─── Step 2: Build and save the User entity ──────────────────────────
         User user = User.builder()
@@ -117,16 +115,6 @@ public class AuthService {
                     .address(request.getAddress())
                     .build();
             customerRepository.save(customer);
-        } else if (role == Role.ROLE_AGENT) {
-            // Assign all unassigned customers to this newly created agent
-            java.util.List<Customer> unassigned = customerRepository.findAllByAgentIdIsNull();
-            for (Customer c : unassigned) {
-                c.setAgent(savedUser);
-            }
-            if (!unassigned.isEmpty()) {
-                customerRepository.saveAll(unassigned);
-                log.info("Assigned {} customers to new agent {}", unassigned.size(), savedUser.getEmail());
-            }
         }
         
         log.info("User registered successfully with id: {} and email: {}",
@@ -162,7 +150,7 @@ public class AuthService {
         // BadCredentialsException → GlobalExceptionHandler catches it → 401 response
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getEmail(),
+                        request.getEmail().toLowerCase(java.util.Locale.ROOT).trim(),
                         request.getPassword()
                 )
         );

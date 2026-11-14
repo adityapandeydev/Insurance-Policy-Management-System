@@ -108,6 +108,8 @@ public class PolicyService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", request.getCustomerId()));
 
         // Validate dates
+        com.insurance.security.RecordAccess.requireCustomerAccess(customer);
+        if (!customer.getUser().isEnabled()) throw new BusinessRuleException("This customer account is disabled.");
         if (!request.getEndDate().isAfter(request.getStartDate())) {
             throw new BusinessRuleException("Policy end date must be after start date.");
         }
@@ -187,9 +189,9 @@ public class PolicyService {
      */
     @Transactional(readOnly = true)
     public Page<PolicyResponse> getPoliciesByCustomer(Long customerId, Pageable pageable) {
-        if (!customerRepository.existsById(customerId)) {
-            throw new ResourceNotFoundException("Customer", "id", customerId);
-        }
+        Customer requestedCustomer = customerRepository.findById(customerId)
+            .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
+        com.insurance.security.RecordAccess.requireCustomerAccess(requestedCustomer);
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean isAdminOrAgent = auth.getAuthorities().stream()
@@ -219,6 +221,7 @@ public class PolicyService {
 
         Policy policy = policyRepository.findById(policyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", policyId));
+        enforcePolicyOwnershipForCustomer(policy);
 
         // Cannot update CANCELLED or EXPIRED policies
         if (PolicyStatus.CANCELLED.equals(policy.getStatus())
@@ -237,6 +240,8 @@ public class PolicyService {
 
         // Recalculate premium if coverage amount or type changed
         Customer customer = policy.getCustomer();
+        if (!customer.getId().equals(request.getCustomerId())) throw new BusinessRuleException("Policy ownership cannot be changed.");
+        if (policy.getStatus() != PolicyStatus.PENDING) throw new BusinessRuleException("Only pending policies can be edited.");
         policyMapper.updateEntityFromRequest(request, policy);
 
         // Recalculate premium with updated values
@@ -265,9 +270,16 @@ public class PolicyService {
 
         Policy policy = policyRepository.findById(policyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", policyId));
+        enforcePolicyOwnershipForCustomer(policy);
 
         // Validate valid transitions
         validateStatusTransition(policy.getStatus(), newStatus);
+        if (newStatus == PolicyStatus.ACTIVE && policy.isPastEndDate()) {
+            throw new BusinessRuleException("An overdue policy cannot be activated.");
+        }
+        if (newStatus == PolicyStatus.EXPIRED && !policy.isPastEndDate()) {
+            throw new BusinessRuleException("Only overdue policies can expire.");
+        }
 
         policy.setStatus(newStatus);
         return enrichWithClaimCounts(policyMapper.toResponse(policyRepository.save(policy)));
@@ -282,13 +294,17 @@ public class PolicyService {
     public void deletePolicy(Long policyId) {
         Policy policy = policyRepository.findById(policyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", policyId));
+        enforcePolicyOwnershipForCustomer(policy);
 
-        if (PolicyStatus.ACTIVE.equals(policy.getStatus())) {
+        if (policy.getStatus() != PolicyStatus.PENDING && policy.getStatus() != PolicyStatus.CANCELLED) {
             throw new BusinessRuleException(
-                    "Cannot delete an ACTIVE policy. Cancel it first."
+                    "Only PENDING or CANCELLED policies can be deleted."
             );
         }
 
+        if (!claimRepository.findByPolicyId(policyId).isEmpty()) {
+            throw new BusinessRuleException("Policies with claim history must be retained.");
+        }
         policyRepository.delete(policy);
         log.info("Policy {} deleted", policyId);
     }
@@ -375,7 +391,7 @@ public class PolicyService {
             case "QUARTERLY" -> annualPremium.divide(BigDecimal.valueOf(4), 10, RoundingMode.HALF_UP);
             case "SEMI_ANNUAL" -> annualPremium.divide(BigDecimal.valueOf(2), 10, RoundingMode.HALF_UP);
             case "ANNUAL" -> annualPremium;
-            default -> annualPremium.divide(BigDecimal.valueOf(12), 10, RoundingMode.HALF_UP);
+            default -> throw new BusinessRuleException("Unsupported premium frequency.");
         };
     }
 
@@ -459,7 +475,7 @@ public class PolicyService {
     private PolicyResponse enrichWithClaimCounts(PolicyResponse response) {
         if (response.getId() != null) {
             response.setTotalClaims(claimRepository.findByPolicyId(response.getId()).size());
-            response.setApprovedClaims(claimRepository.countApprovedClaimsByCustomer(response.getCustomerId()));
+            response.setApprovedClaims(claimRepository.countByPolicyIdAndStatus(response.getId(), com.insurance.enums.ClaimStatus.APPROVED));
         }
         return response;
     }
@@ -468,17 +484,7 @@ public class PolicyService {
      * For CUSTOMER role users, ensures they can only access their own policies.
      */
     private void enforcePolicyOwnershipForCustomer(Policy policy) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isAdminOrAgent = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
-                            || a.getAuthority().equals("ROLE_AGENT"));
-
-        if (!isAdminOrAgent) {
-            String currentUserEmail = auth.getName();
-            if (!policy.getCustomer().getUser().getEmail().equals(currentUserEmail)) {
-                throw new UnauthorizedException("You can only access your own policies.");
-            }
-        }
+        com.insurance.security.RecordAccess.requireCustomerAccess(policy.getCustomer());
     }
 
     /**

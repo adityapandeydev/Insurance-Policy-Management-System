@@ -59,6 +59,9 @@ public class Claim {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     /**
      * Business-facing claim reference number.
      * Format: CLM-YYYYMMDD-NNNNN (e.g., CLM-20240510-00001)

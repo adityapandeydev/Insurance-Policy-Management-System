@@ -40,7 +40,8 @@
         <!-- MapStruct: compile-time DTO mapper (zero reflection overhead at runtime) -->
         <mapstruct.version>1.5.5.Final</mapstruct.version>
         <!-- Lombok: annotation-driven boilerplate code generation -->
-        <lombok.version>1.18.36</lombok.version>
+        <lombok.version>1.18.42</lombok.version>
+        <byte-buddy.version>1.17.8</byte-buddy.version>
         <!-- JJWT: Java JWT library for token creation and validation -->
         <jjwt.version>0.12.3</jjwt.version>
         <!-- SpringDoc: auto-generates Swagger UI from OpenAPI 3.0 annotations -->
@@ -351,12 +352,18 @@
                 <configuration>
                     <source>21</source>
                     <target>21</target>
+                    <proc>full</proc>
                     <annotationProcessorPaths>
                         <!-- STEP 1: Lombok must process first -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
                             <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                            <version>0.2.0</version>
                         </path>
                         <!-- STEP 2: MapStruct processes after Lombok -->
                         <path>

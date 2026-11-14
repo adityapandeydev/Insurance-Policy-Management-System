@@ -27,6 +27,10 @@ import java.util.List;
  */
 @Repository
 public interface ClaimRepository extends JpaRepository<Claim, Long> {
+    long countByPolicyIdAndStatus(Long policyId, ClaimStatus status);
+    @Query("SELECT c FROM Claim c WHERE (:agentId IS NULL OR c.customer.agent.id = :agentId) AND c.status = :status")
+    Page<Claim> findAllByAgentIdAndStatus(@Param("agentId") Long agentId, @Param("status") ClaimStatus status, Pageable pageable);
+
 
     /**
      * Lists all claims by a specific customer (paginated).

@@ -83,13 +83,15 @@ public class ClaimService {
         }
 
         // ─── RULE 3: Customer can only claim on their own policies ────────
-        Customer currentCustomer = getCurrentCustomer();
+        com.insurance.security.RecordAccess.requireCustomerAccess(policy.getCustomer());
+        Customer currentCustomer = null;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean isAdminOrAgent = auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
                             || a.getAuthority().equals("ROLE_AGENT"));
 
         if (!isAdminOrAgent) {
+            currentCustomer = getCurrentCustomer();
             // CUSTOMER role: verify they own this policy
             if (!policy.getCustomer().getId().equals(currentCustomer.getId())) {
                 throw new UnauthorizedException(
@@ -114,6 +116,7 @@ public class ClaimService {
 
         // ─── RULE 5: Incident date must be within the policy period ───────
         LocalDate incidentDate = request.getIncidentDate();
+        if (incidentDate.isAfter(LocalDate.now())) throw new BusinessRuleException("Incident date cannot be in the future.");
         if (incidentDate.isBefore(policy.getStartDate()) || incidentDate.isAfter(policy.getEndDate())) {
             throw new BusinessRuleException(
                     "Incident date (" + incidentDate + ") must be within the policy period (" +
@@ -186,9 +189,9 @@ public class ClaimService {
      */
     @Transactional(readOnly = true)
     public Page<ClaimResponse> getClaimsByPolicy(Long policyId, Pageable pageable) {
-        if (!policyRepository.existsById(policyId)) {
-            throw new ResourceNotFoundException("Policy", "id", policyId);
-        }
+        Policy policy = policyRepository.findById(policyId)
+            .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", policyId));
+        com.insurance.security.RecordAccess.requireCustomerAccess(policy.getCustomer());
         return claimRepository.findByPolicyId(policyId, pageable)
                 .map(claimMapper::toResponse);
     }
@@ -205,6 +208,8 @@ public class ClaimService {
 
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim", "id", claimId));
+
+        enforceClaimOwnershipForCustomer(claim);
 
         if (!ClaimStatus.PENDING.equals(claim.getStatus())) {
             throw new BusinessRuleException(
@@ -230,6 +235,12 @@ public class ClaimService {
         log.info("Approving claim: {}", claimId);
 
         Claim claim = findClaimForReview(claimId);
+        Policy policy = policyRepository.lockById(claim.getPolicy().getId())
+            .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", claim.getPolicy().getId()));
+        java.math.BigDecimal approvedAmount = claimRepository.sumApprovedClaimAmountForPolicy(policy.getId());
+        if (approvedAmount.add(claim.getClaimAmount()).compareTo(policy.getCoverageAmount()) > 0) {
+            throw new BusinessRuleException("Approved claims would exceed this policy's coverage.");
+        }
         claim.setStatus(ClaimStatus.APPROVED);
         claim.setReviewNotes(review.getReviewNotes());
         claim.setReviewedAt(LocalDateTime.now());
@@ -293,11 +304,15 @@ public class ClaimService {
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim", "id", claimId));
 
+        enforceClaimOwnershipForCustomer(claim);
         if (claim.isTerminalState()) {
             throw new BusinessRuleException(
                     "Claim '" + claim.getClaimNumber() + "' is in terminal state " +
                     claim.getStatus() + " and cannot be modified."
             );
+        }
+        if (claim.getStatus() != ClaimStatus.UNDER_REVIEW) {
+            throw new BusinessRuleException("Start a review before making a claim decision.");
         }
         return claim;
     }
@@ -306,17 +321,7 @@ public class ClaimService {
      * For CUSTOMER role users, ensures they can only access their own claims.
      */
     private void enforceClaimOwnershipForCustomer(Claim claim) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isAdminOrAgent = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
-                            || a.getAuthority().equals("ROLE_AGENT"));
-
-        if (!isAdminOrAgent) {
-            String currentUserEmail = auth.getName();
-            if (!claim.getCustomer().getUser().getEmail().equals(currentUserEmail)) {
-                throw new UnauthorizedException("You can only access your own claims.");
-            }
-        }
+        com.insurance.security.RecordAccess.requireCustomerAccess(claim.getCustomer());
     }
 
     /**
@@ -348,3 +353,4 @@ public class ClaimService {
         return claimNumber;
     }
 }
+

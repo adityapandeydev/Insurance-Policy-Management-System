@@ -102,6 +102,17 @@ public class SecurityConfig {
             // Since we use JWT in Authorization header (not cookies), CSRF attacks don't apply.
             // Disabling CSRF is SAFE for stateless REST APIs with JWT authentication.
             .csrf(AbstractHttpConfigurer::disable)
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request, response, exception) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"success\":false,\"message\":\"Please sign in to continue.\",\"statusCode\":401}");
+                })
+                .accessDeniedHandler((request, response, exception) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"success\":false,\"message\":\"You do not have permission for this action.\",\"statusCode\":403}");
+                }))
 
             // ─── URL Authorization Rules ────────────────────────────────
             .authorizeHttpRequests(authz -> authz
@@ -115,7 +126,7 @@ public class SecurityConfig {
 
                 // Customer management (create, update, delete): ADMIN and AGENT only
                 .requestMatchers(HttpMethod.POST, "/customers/**").hasAnyAuthority("ROLE_ADMIN", "ROLE_AGENT")
-                .requestMatchers(HttpMethod.PUT, "/customers/**").hasAnyAuthority("ROLE_ADMIN", "ROLE_AGENT")
+                .requestMatchers(HttpMethod.PUT, "/customers/**").hasAnyAuthority("ROLE_ADMIN", "ROLE_AGENT", "ROLE_CUSTOMER")
                 .requestMatchers(HttpMethod.DELETE, "/customers/**").hasAnyAuthority("ROLE_ADMIN")
 
                 // Policies: all authenticated users can view; ADMIN/AGENT can modify

@@ -62,6 +62,7 @@ class AuthServiceTest {
 
     // ─── MOCKS (Fakes — no real implementation, we control their behavior) ─────
     @Mock private UserRepository userRepository;
+    @Mock private com.insurance.repository.CustomerRepository customerRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private AuthenticationManager authenticationManager;

@@ -77,6 +77,7 @@ public class RiskAssessmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
         // ─── Calculate individual component scores ────────────────────────
+        com.insurance.security.RecordAccess.requireCustomerAccess(customer);
         int ageScore = calculateAgeScore(customer.getAge());
         int coverageScore = calculateCoverageScore(customerId);
         int claimHistoryScore = calculateClaimHistoryScore(customerId);
@@ -122,6 +123,7 @@ public class RiskAssessmentService {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
+        com.insurance.security.RecordAccess.requireCustomerAccess(customer);
         RiskAssessment assessment = riskAssessmentRepository.findByCustomerId(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Risk Assessment", "customerId", customerId
