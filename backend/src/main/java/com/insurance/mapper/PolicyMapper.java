@@ -15,8 +15,7 @@ import org.mapstruct.*;
 public interface PolicyMapper {
 
     @Mapping(source = "customer.id", target = "customerId")
-    @Mapping(source = "customer.user.firstName", target = "customerName",
-             defaultExpression = "java(policy.getCustomer().getFullName())")
+    @Mapping(target = "customerName", expression = "java(policy.getCustomer().getFullName())")
     @Mapping(source = "customer.user.email", target = "customerEmail")
     @Mapping(target = "totalClaims", ignore = true)    // set in service
     @Mapping(target = "approvedClaims", ignore = true) // set in service

@@ -18,8 +18,9 @@ public class TeamController {
     private final TeamService team;
     @GetMapping
     public ResponseEntity<ApiResponse<Page<TeamService.Member>>> list(@RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success("Team retrieved.", team.list(Paging.page(page, size, "id", "asc", "id")), 200));
+        @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "") String search,
+        @RequestParam(required = false) com.insurance.enums.Role role, @RequestParam(required = false) Boolean enabled) {
+        return ResponseEntity.ok(ApiResponse.success("Team retrieved.", team.list(search, role, enabled, Paging.page(page, size, "id", "asc", "id")), 200));
     }
     @PostMapping
     public ResponseEntity<ApiResponse<TeamService.Member>> create(@Valid @RequestBody RegisterRequest request) {

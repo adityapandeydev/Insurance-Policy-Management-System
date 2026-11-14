@@ -201,7 +201,7 @@ public class GlobalExceptionHandler {
     ) {
         log.warn("Authentication error: {}", ex.getMessage());
         ApiResponse<Object> response = ApiResponse.error(
-                "Authentication failed: " + ex.getMessage(),
+                "Unable to sign in. Check your credentials or contact your administrator.",
                 HttpStatus.UNAUTHORIZED.value()
         );
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
@@ -219,6 +219,16 @@ public class GlobalExceptionHandler {
      * SECURITY TIP: Never expose exception stack traces in API responses.
      * Use a logging framework to record the error internally.
      */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Object>> missingEndpoint(Exception exception) {
+        return ResponseEntity.status(404).body(ApiResponse.error("This API endpoint does not exist.", 404));
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Object>> unsupportedMethod(Exception exception) {
+        return ResponseEntity.status(405).body(ApiResponse.error("This HTTP method is not supported for this endpoint.", 405));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGlobalException(
             Exception ex,

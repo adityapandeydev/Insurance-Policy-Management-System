@@ -11,7 +11,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -26,8 +25,8 @@ public class TeamService {
         return new Member(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getRole(), user.isEnabled(), customers.countByAgentId(user.getId()));
     }
     @Transactional(readOnly = true)
-    public Page<Member> list(Pageable pageable) {
-        return users.findByRoleIn(List.of(Role.ROLE_ADMIN, Role.ROLE_AGENT), pageable).map(this::response);
+    public Page<Member> list(String search, Role role, Boolean enabled, Pageable pageable) {
+        return users.searchStaff(search.trim(), role, enabled, pageable).map(this::response);
     }
     public Member create(RegisterRequest request) {
         String email = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);

@@ -72,7 +72,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     @Query("""
         SELECT c FROM Customer c
         WHERE (:agentId IS NULL OR c.agent.id = :agentId)
-        AND (LOWER(c.user.firstName) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
+        AND (LOWER(CONCAT(c.user.firstName, ' ', c.user.lastName)) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
            OR LOWER(c.user.lastName) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
            OR LOWER(c.user.email) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
            OR c.phoneNumber LIKE CONCAT('%', :searchTerm, '%'))

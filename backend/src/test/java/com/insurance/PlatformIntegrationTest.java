@@ -30,6 +30,8 @@ class PlatformIntegrationTest {
     @Autowired CustomerRepository customers;
     @Autowired PasswordEncoder encoder;
     @Autowired JwtService jwt;
+    @Autowired com.insurance.service.PolicyService policyService;
+    @Autowired PolicyRepository policyRepository;
     User agent;
     User owner;
     Customer customer;
@@ -49,7 +51,8 @@ class PlatformIntegrationTest {
         agentToken = token(agent); ownerToken = token(owner);
     }
     JsonNode request(String method, String path, Object body, String token, int status) throws Exception {
-        var builder = switch (method) { case "POST" -> post(path); case "PATCH" -> patch(path); case "PUT" -> put(path); case "DELETE" -> delete(path); default -> get(path); };
+        var uri = java.net.URI.create(path);
+        var builder = switch (method) { case "POST" -> post(uri); case "PATCH" -> patch(uri); case "PUT" -> put(uri); case "DELETE" -> delete(uri); default -> get(uri); };
         builder.contextPath("/api/v1").header("Authorization", "Bearer " + token);
         if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return json.readTree(mvc.perform(builder).andExpect(status().is(status)).andReturn().getResponse().getContentAsString());
@@ -92,6 +95,7 @@ class PlatformIntegrationTest {
     @Test void quoteAndActivationUseServerPremiumAndRoles() throws Exception {
         assertThat(request("POST", "/api/v1/policies/quote", policyBody(), ownerToken, 200).path("data").decimalValue()).isEqualByComparingTo("125.00");
         long id = policy(false);
+        assertThat(request("GET", "/api/v1/policies/" + id, null, ownerToken, 200).path("data").path("customerName").asText()).isEqualTo("Integration Fixture");
         request("PATCH", "/api/v1/policies/" + id + "/status?status=ACTIVE", null, ownerToken, 403);
         request("PATCH", "/api/v1/policies/" + id + "/status?status=ACTIVE", null, agentToken, 200);
         request("PATCH", "/api/v1/policies/" + id + "/status?status=EXPIRED", null, agentToken, 400);
@@ -189,5 +193,50 @@ class PlatformIntegrationTest {
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://127.0.0.1:5173"));
         mvc.perform(options("/api/v1/auth/login").contextPath("/api/v1").header("Origin", "https://untrusted.invalid")
             .header("Access-Control-Request-Method", "POST")).andExpect(status().isForbidden());
+    }
+
+    @Test void approvedClaimCountsBelongToTheirPolicyAndNotTheWholeCustomer() throws Exception {
+        long first = policy(true); long second = policy(true); long claim = claim(first, 1000);
+        request("POST", "/api/v1/claims/" + claim + "/review", null, agentToken, 200);
+        request("POST", "/api/v1/claims/" + claim + "/approve", Map.of("reviewNotes", "The supporting evidence is complete."), agentToken, 200);
+        assertThat(request("GET", "/api/v1/policies/" + second, null, ownerToken, 200).path("data").path("approvedClaims").asInt()).isZero();
+    }
+
+    @Test void pendingPolicyCanBeEditedButActiveContractsAndOwnershipCannot() throws Exception {
+        long id = policy(false);
+        var body = new HashMap<>(policyBody()); body.put("coverageAmount", 200000);
+        var updated = request("PUT", "/api/v1/policies/" + id, body, agentToken, 200).path("data");
+        assertThat(updated.path("premiumAmount").decimalValue()).isEqualByComparingTo("250.00");
+        body.put("customerId", customer.getId() + 1);
+        request("PUT", "/api/v1/policies/" + id, body, agentToken, 400);
+        body.put("customerId", customer.getId());
+        request("PATCH", "/api/v1/policies/" + id + "/status?status=ACTIVE", null, agentToken, 200);
+        request("PUT", "/api/v1/policies/" + id, body, agentToken, 400);
+    }
+
+    @Test void fullNameSearchFindsCustomersAndTheirPolicies() throws Exception {
+        policy(false);
+        assertThat(request("GET", "/api/v1/customers?search=Integration%20Fixture", null, agentToken, 200).path("data").path("totalElements").asInt()).isEqualTo(1);
+        assertThat(request("GET", "/api/v1/policies?search=Integration%20Fixture", null, agentToken, 200).path("data").path("totalElements").asInt()).isEqualTo(1);
+    }
+
+    @Test void overduePendingApplicationsCancelAndTodaysActivePolicyStaysInForce() throws Exception {
+        long overdueId = policy(false); long currentId = policy(true);
+        var overdue = policyRepository.findById(overdueId).orElseThrow();
+        overdue.setStartDate(LocalDate.now().minusYears(1)); overdue.setEndDate(LocalDate.now().minusDays(1));
+        var current = policyRepository.findById(currentId).orElseThrow();
+        current.setStartDate(LocalDate.now().minusDays(1)); current.setEndDate(LocalDate.now());
+        policyRepository.flush(); policyService.expireOverduePolicies();
+        assertThat(policyRepository.findById(overdueId).orElseThrow().getStatus()).isEqualTo(PolicyStatus.CANCELLED);
+        assertThat(policyRepository.findById(currentId).orElseThrow().isActiveAndInForce()).isTrue();
+    }
+
+    @Test void teamSearchAndAgentAssignmentChoicesAreFilteredOnTheServer() throws Exception {
+        String admin = token(user(Role.ROLE_ADMIN));
+        var agents = request("GET", "/api/v1/team?search=Integration%20Fixture&role=ROLE_AGENT&enabled=true", null, admin, 200).path("data");
+        assertThat(agents.path("totalElements").asInt()).isEqualTo(1);
+        assertThat(agents.path("content").get(0).path("id").asLong()).isEqualTo(agent.getId());
+        assertThat(request("GET", "/api/v1/team?role=ROLE_CUSTOMER", null, admin, 200).path("data").path("totalElements").asInt()).isZero();
+        request("GET", "/api/v1/team", null, agentToken, 403);
     }
 }

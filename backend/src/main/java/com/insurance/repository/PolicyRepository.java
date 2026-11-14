@@ -26,7 +26,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
         AND (:status IS NULL OR p.status = :status)
         AND (LOWER(p.policyName) LIKE LOWER(CONCAT('%', :search, '%'))
           OR LOWER(p.policyNumber) LIKE LOWER(CONCAT('%', :search, '%'))
-          OR LOWER(p.customer.user.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
+          OR LOWER(CONCAT(p.customer.user.firstName, ' ', p.customer.user.lastName)) LIKE LOWER(CONCAT('%', :search, '%'))
           OR LOWER(p.customer.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')))
         """)
     Page<Policy> searchVisiblePolicies(@Param("search") String search, @Param("customerId") Long customerId,
@@ -81,7 +81,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
         WHERE (:agentId IS NULL OR p.customer.agent.id = :agentId)
         AND (LOWER(p.policyNumber) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
            OR LOWER(p.policyName) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
-           OR LOWER(p.customer.user.firstName) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
+           OR LOWER(CONCAT(p.customer.user.firstName, ' ', p.customer.user.lastName)) LIKE LOWER(CONCAT('%', :searchTerm, '%'))
            OR LOWER(p.customer.user.lastName) LIKE LOWER(CONCAT('%', :searchTerm, '%')))
         """)
     Page<Policy> searchPolicies(@Param("searchTerm") String searchTerm, @Param("agentId") Long agentId, Pageable pageable);
@@ -116,6 +116,10 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Policy p SET p.status = 'EXPIRED', p.version = p.version + 1, p.updatedAt = CURRENT_TIMESTAMP WHERE p.status = 'ACTIVE' AND p.endDate < :today")
     int expireActivePolicies(@Param("today") LocalDate today);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Policy p SET p.status = 'CANCELLED', p.version = p.version + 1, p.updatedAt = CURRENT_TIMESTAMP WHERE p.status = 'PENDING' AND p.endDate < :today")
+    int cancelOverdueApplications(@Param("today") LocalDate today);
 
     /**
      * Finds all policies for a specific customer without pagination.

@@ -50,6 +50,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @param email The email address to search for
      * @return Optional containing the User if found, empty otherwise
      */
+    @Query("""
+        SELECT u FROM User u WHERE u.role IN ('ROLE_ADMIN', 'ROLE_AGENT')
+        AND (:role IS NULL OR u.role = :role) AND (:enabled IS NULL OR u.enabled = :enabled)
+        AND (LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')))
+        """)
+    org.springframework.data.domain.Page<User> searchStaff(@org.springframework.data.repository.query.Param("search") String search,
+        @org.springframework.data.repository.query.Param("role") Role role, @org.springframework.data.repository.query.Param("enabled") Boolean enabled,
+        org.springframework.data.domain.Pageable pageable);
     org.springframework.data.domain.Page<User> findByRoleIn(java.util.Collection<Role> roles, org.springframework.data.domain.Pageable pageable);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.role = 'ROLE_ADMIN' ORDER BY u.id")

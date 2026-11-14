@@ -436,6 +436,8 @@ public class PolicyService {
     @Transactional
     public void expireOverduePolicies() {
         int expiredCount = policyRepository.expireActivePolicies(LocalDate.now());
+        int cancelledCount = policyRepository.cancelOverdueApplications(LocalDate.now());
+        if (cancelledCount > 0) log.info("Scheduled job: cancelled {} overdue pending applications", cancelledCount);
         if (expiredCount > 0) {
             log.info("Scheduled job: expired {} policies that passed their end date", expiredCount);
         }
