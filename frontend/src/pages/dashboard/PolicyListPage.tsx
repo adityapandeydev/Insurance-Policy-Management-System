@@ -1,170 +1,33 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, FileText, AlertCircle, Ban, CheckCircle } from 'lucide-react';
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../components/ui/Table';
-import { Badge } from '../../components/ui/Badge';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowUpRight, CalendarDays, Plus, Search, Shield } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/Badge';
+import { Dialog } from '../../components/ui/Dialog';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/Feedback';
+import { Pagination } from '../../components/ui/Pagination';
 import { policyService } from '../../api/services/policyService';
 import { useAuthStore } from '../../store/authStore';
-
-export const PolicyListPage = () => {
+import { date, label, money, today } from '../../lib/format';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import type { PolicyResponse, PolicyStatus } from '../../types/api';
+const statuses: PolicyStatus[] = ['PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED'];
+export function PolicyListPage() {
+  const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const queryClient = useQueryClient();
-  const { role } = useAuthStore();
-  const isAgent = role === 'ROLE_AGENT' || role === 'ROLE_ADMIN';
-
-  const { data: policiesData, isLoading } = useQuery({
-    queryKey: ['allPolicies', page],
-    queryFn: () => policyService.getAllPolicies(page, 20),
-  });
-
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number, status: string }) => policyService.updatePolicyStatus(id, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allPolicies'] });
-      queryClient.invalidateQueries({ queryKey: ['myPolicies'] });
-    },
-  });
-
-  const handleStatusChange = (id: number, status: string) => {
-    if (confirm(`Are you sure you want to change this policy status to ${status}?`)) {
-      updateStatusMutation.mutate({ id, status });
-    }
-  };
-
-  return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
-      
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">
-          {isAgent ? 'All Policies' : 'My Policies'}
-        </h1>
-        <p className="text-foreground/60 mt-1">
-          {isAgent ? 'Manage all customer policies across the platform.' : 'View and manage your insurance policies.'}
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <FileText className="w-5 h-5 mr-2 text-primary-500" />
-            Policy Directory
-          </CardTitle>
-          <CardDescription>
-            {policiesData?.totalElements || 0} total policies found.
-          </CardDescription>
-        </CardHeader>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Policy Number</TableHead>
-              {isAgent && <TableHead>Customer ID</TableHead>}
-              <TableHead>Type</TableHead>
-              <TableHead>Coverage</TableHead>
-              <TableHead>Premium</TableHead>
-              <TableHead>Dates</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <tbody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={isAgent ? 8 : 7} className="text-center py-12">
-                  <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary-500" />
-                </TableCell>
-              </TableRow>
-            ) : policiesData?.content && policiesData.content.length > 0 ? (
-              policiesData.content.map((policy) => (
-                <TableRow key={policy.id}>
-                  <TableCell className="font-medium text-primary-600 dark:text-primary-400">
-                    {policy.policyNumber}
-                  </TableCell>
-                  {isAgent && (
-                    <TableCell>#{policy.customerId}</TableCell>
-                  )}
-                  <TableCell>{policy.policyType}</TableCell>
-                  <TableCell>${policy.coverageAmount.toLocaleString()}</TableCell>
-                  <TableCell>${policy.premiumAmount}/{policy.premiumFrequency.toLowerCase()}</TableCell>
-                  <TableCell>
-                    <div className="text-xs">
-                      <div>Start: {new Date(policy.startDate).toLocaleDateString()}</div>
-                      <div>End: {new Date(policy.endDate).toLocaleDateString()}</div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={
-                      policy.status === 'ACTIVE' ? 'success' : 
-                      policy.status === 'PENDING' ? 'warning' : 
-                      policy.status === 'CANCELLED' ? 'destructive' : 'default'
-                    }>
-                      {policy.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      {isAgent && policy.status === 'PENDING' && (
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="text-green-600 border-green-200 hover:bg-green-50"
-                          onClick={() => handleStatusChange(policy.id, 'ACTIVE')}
-                          disabled={updateStatusMutation.isPending}
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                        </Button>
-                      )}
-                      {(policy.status === 'ACTIVE' || policy.status === 'PENDING') && (
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="text-red-600 border-red-200 hover:bg-red-50"
-                          onClick={() => handleStatusChange(policy.id, 'CANCELLED')}
-                          disabled={updateStatusMutation.isPending}
-                        >
-                          <Ban className="w-4 h-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={isAgent ? 8 : 7} className="text-center py-12 text-foreground/50">
-                  <AlertCircle className="w-8 h-8 mx-auto mb-3 text-foreground/30" />
-                  No policies found.
-                </TableCell>
-              </TableRow>
-            )}
-          </tbody>
-        </Table>
-        
-        {/* Simple Pagination */}
-        {policiesData && policiesData.totalPages > 1 && (
-          <div className="p-4 border-t border-border flex items-center justify-between">
-            <Button 
-              variant="outline" 
-              onClick={() => setPage(p => Math.max(0, p - 1))}
-              disabled={page === 0}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-foreground/60">
-              Page {page + 1} of {policiesData.totalPages}
-            </span>
-            <Button 
-              variant="outline" 
-              onClick={() => setPage(p => Math.min(policiesData.totalPages - 1, p + 1))}
-              disabled={page === policiesData.totalPages - 1}
-            >
-              Next
-            </Button>
-          </div>
-        )}
-      </Card>
-    </div>
-  );
-};
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<PolicyResponse | null>(null);
+  const [action, setAction] = useState<PolicyStatus | null>(null);
+  const searchTerm = useDebouncedValue(search);
+  const statusParam = params.get('status');
+  const status = statuses.includes(statusParam as PolicyStatus) ? statusParam as PolicyStatus : undefined;
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const isStaff = useAuthStore(s => s.role !== 'ROLE_CUSTOMER');
+  const query = useQuery({ queryKey: ['policies', page, searchTerm, status], queryFn: () => policyService.getAllPolicies(page, 12, searchTerm, status) });
+  const mutation = useMutation({ mutationFn: ({ id, status }: { id: number; status: PolicyStatus }) => policyService.updatePolicyStatus(id, status), onSuccess: data => { setSelected(data); setAction(null); void client.invalidateQueries(); } });
+  const close = () => { if (!mutation.isPending) { setSelected(null); setAction(null); mutation.reset(); } };
+  return <div className="page-stack"><PageHeader eyebrow="Protection, organized" title={isStaff ? 'Policy portfolio' : 'Your policies'} description={isStaff ? 'Every application and every promise. Manage coverage through its complete lifecycle.' : 'See what’s covered, follow new applications, and plan your next layer of protection.'} actions={<Button onClick={() => navigate('/dashboard/policies/new')}><Plus size={15} />{isStaff ? 'Create policy' : 'Explore coverage'}</Button>} /><section className="panel"><div className="toolbar"><div className="filter-tabs" aria-label="Filter policies"><button aria-pressed={!status} onClick={() => { setParams({}); setPage(0); }}>All policies</button>{statuses.map(s => <button key={s} aria-pressed={status === s} onClick={() => { setParams({ status: s }); setPage(0); }}>{label(s)}</button>)}</div><div className="search-field"><Search size={15} /><input aria-label="Search policies" placeholder="Search policy or customer…" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} /></div></div>{query.isPending ? <LoadingState /> : query.error ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : !query.data?.content.length ? <EmptyState title={search || status ? 'No matching policies' : 'Protection starts with a policy'} description={search || status ? 'Try another search or a different status.' : 'Create a policy and it will appear here, ready for the next step.'} action={!search && !status && <Button onClick={() => navigate('/dashboard/policies/new')}>Create a policy</Button>} /> : <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Policy</th>{isStaff && <th>Customer</th>}<th>Coverage / premium</th><th>Policy period</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{query.data.content.map(p => <tr key={p.id}><td><div className="flex items-center"><span className="type-icon"><Shield size={16} /></span><div><p className="table-primary">{p.policyName}</p><p className="table-secondary">{p.policyNumber} · {label(p.policyType)}</p></div></div></td>{isStaff && <td><p className="table-primary">{p.customerName}</p><p className="table-secondary">{p.customerEmail}</p></td>}<td><p className="table-primary">{money(p.coverageAmount)}</p><p className="table-secondary">{money(p.premiumAmount)} / {label(p.premiumFrequency)}</p></td><td><p className="table-primary">{date(p.startDate)}</p><p className="table-secondary">to {date(p.endDate)}</p></td><td><StatusBadge status={p.status} /></td><td><button className="icon-button" aria-label={`View policy ${p.policyNumber}`} onClick={() => { setSelected(p); mutation.reset(); }}><ArrowUpRight size={17} /></button></td></tr>)}</tbody></table></div>}{query.data && <Pagination page={page} totalPages={query.data.totalPages} total={query.data.totalElements} onChange={setPage} />}</section><div className="attention-strip"><Shield size={18} /><div><strong>Coverage follows a clear path.</strong><p>Applications start as pending. An agent activates eligible policies. Cancelled and expired policies remain in your history.</p></div></div>
+  <Dialog open={!!selected} onClose={close} title={selected?.policyName || 'Policy details'} description={selected?.policyNumber}>{selected && <><div className="flex items-center justify-between mb-6"><StatusBadge status={selected.status} /><span className="text-xs text-foreground/60">{label(selected.policyType)} insurance</span></div><dl className="detail-grid"><div><dt>Coverage</dt><dd>{money(selected.coverageAmount)}</dd></div><div><dt>Premium</dt><dd>{money(selected.premiumAmount)} / {label(selected.premiumFrequency)}</dd></div><div><dt>Customer</dt><dd>{selected.customerName}</dd></div><div><dt>Claims</dt><dd>{selected.totalClaims} total · {selected.approvedClaims} approved</dd></div><div><dt>Starts</dt><dd>{date(selected.startDate)}</dd></div><div><dt>Ends</dt><dd>{date(selected.endDate)}</dd></div><div className="span-full"><dt>Details</dt><dd className="leading-6 whitespace-pre-wrap">{selected.description || 'No additional details provided.'}</dd></div></dl>{selected.status === 'ACTIVE' && selected.startDate > today() && <p className="field-hint mt-5">Activated for a future start date. Claims become available on {date(selected.startDate)}.</p>}{action && <div className="attention-strip mt-6"><CalendarDays size={18} /><p>{action === 'ACTIVE' ? 'Activate this policy with the coverage and premium shown above?' : 'Cancel this policy? This is a final change and the policy cannot be reactivated.'}</p></div>}{mutation.error && <div className="mt-5"><ErrorState error={mutation.error} /></div>}<div className="dialog-actions"><Button variant="outline" onClick={close} disabled={mutation.isPending}>Close</Button>{isStaff && !action && <>{selected.status === 'PENDING' && selected.endDate >= today() && <Button onClick={() => setAction('ACTIVE')}>Activate policy</Button>}{['PENDING', 'ACTIVE'].includes(selected.status) && <Button variant="outline" onClick={() => setAction('CANCELLED')}>Cancel policy</Button>}</>}{action && <Button variant={action === 'CANCELLED' ? 'danger' : 'primary'} isLoading={mutation.isPending} onClick={() => mutation.mutate({ id: selected.id, status: action })}>Confirm {action === 'ACTIVE' ? 'activation' : 'cancellation'}</Button>}{!isStaff && selected.status === 'ACTIVE' && selected.startDate <= today() && selected.endDate >= today() && <Button onClick={() => navigate(`/dashboard/claims/new?policyId=${selected.id}`)}>File a claim</Button>}</div></>}</Dialog></div>;
+}

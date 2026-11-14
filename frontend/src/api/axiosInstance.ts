@@ -3,7 +3,8 @@ import { useAuthStore } from '../store/authStore';
 
 // Create a centralized Axios instance
 export const api = axios.create({
-  baseURL: 'http://localhost:8080/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -27,7 +28,7 @@ api.interceptors.response.use(
   (error) => {
     // If the server explicitly says we are unauthorized or forbidden
     if (error.response) {
-      if (error.response.status === 401) {
+      if (error.response.status === 401 && error.config?.headers?.Authorization === `Bearer ${useAuthStore.getState().token}`) {
         console.warn('Unauthorized access, logging out.');
         useAuthStore.getState().logout();
         // Redirect will happen automatically because state clears

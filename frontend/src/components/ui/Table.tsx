@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactNode, TdHTMLAttributes } from 'react';
 
 export const Table = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <div className={`w-full overflow-x-auto ${className}`}>
@@ -26,8 +26,8 @@ export const TableHead = ({ children, className = '' }: { children: ReactNode; c
   </th>
 );
 
-export const TableCell = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
-  <td className={`px-6 py-4 text-foreground ${className}`}>
+export const TableCell = ({ children, className = '', ...props }: TdHTMLAttributes<HTMLTableCellElement>) => (
+  <td {...props} className={`px-6 py-4 text-foreground ${className}`}>
     {children}
   </td>
 );

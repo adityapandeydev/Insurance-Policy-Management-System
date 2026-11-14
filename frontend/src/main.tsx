@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
+import { useAuthStore } from './store/authStore';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -13,6 +14,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+useAuthStore.subscribe((state, previous) => { if (state.token !== previous.token) { void queryClient.cancelQueries(); queryClient.clear(); } });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

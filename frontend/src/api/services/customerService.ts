@@ -1,5 +1,5 @@
 import { api as axiosInstance } from '../axiosInstance';
-import type { ApiResponse, CustomerResponse, PaginatedResponse } from '../../types/api';
+import type { RegisterRequest, ApiResponse, CustomerResponse, PaginatedResponse } from '../../types/api';
 
 export const customerService = {
   getMyProfile: async (): Promise<CustomerResponse> => {
@@ -20,7 +20,7 @@ export const customerService = {
     return data.data;
   },
 
-  createCustomerByAgent: async (customerData: any): Promise<CustomerResponse> => {
+  createCustomerByAgent: async (customerData: RegisterRequest): Promise<CustomerResponse> => {
     const { data } = await axiosInstance.post<ApiResponse<CustomerResponse>>('/customers', customerData);
     return data.data;
   }

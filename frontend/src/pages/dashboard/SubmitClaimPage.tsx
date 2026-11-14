@@ -1,192 +1,34 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Save, Loader2, CheckCircle2, DollarSign, Calendar, FileText, Activity } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Shield } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/Feedback';
 import { policyService } from '../../api/services/policyService';
 import { claimService } from '../../api/services/claimService';
-import { customerService } from '../../api/services/customerService';
-
-const claimSchema = z.object({
-  policyId: z.number({ invalid_type_error: "Please select a policy" }),
-  claimAmount: z.number({ invalid_type_error: "Claim amount must be a number" }).min(1, 'Minimum claim amount is $1'),
-  incidentDate: z.string().min(1, 'Incident date is required'),
-  description: z.string().min(10, 'Please provide at least 10 characters describing the incident.'),
-});
-
-type ClaimFormValues = z.infer<typeof claimSchema>;
-
-export const SubmitClaimPage = () => {
-  const [successMsg, setSuccessMsg] = useState('');
-  const queryClient = useQueryClient();
+import { date, money, today } from '../../lib/format';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+export function SubmitClaimPage() {
+  const [params] = useSearchParams();
+  const [policyId, setPolicyId] = useState(Number(params.get('policyId')) || 0);
+  const [search, setSearch] = useState('');
+  const term = useDebouncedValue(search);
+  const [formError, setFormError] = useState('');
   const navigate = useNavigate();
-
-  // Need profile to get customer ID to fetch policies
-  const { data: profile, isLoading: profileLoading } = useQuery({
-    queryKey: ['myProfile'],
-    queryFn: customerService.getMyProfile,
-  });
-
-  const { data: policiesData, isLoading: policiesLoading } = useQuery({
-    queryKey: ['myPolicies', profile?.id],
-    queryFn: () => policyService.getPoliciesByCustomer(profile!.id),
-    enabled: !!profile?.id,
-  });
-
-  // Only allow claims on ACTIVE policies
-  const activePolicies = policiesData?.content?.filter((p: any) => p.status === 'ACTIVE') || [];
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<ClaimFormValues>({
-    resolver: zodResolver(claimSchema),
-    defaultValues: {
-      incidentDate: new Date().toISOString().split('T')[0],
-    },
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: async (data: ClaimFormValues) => {
-      return claimService.submitClaim(data);
-    },
-    onSuccess: (newClaim) => {
-      setSuccessMsg(`Claim ${newClaim.claimNumber} submitted successfully! It is now PENDING review.`);
-      queryClient.invalidateQueries({ queryKey: ['myClaims'] });
-      queryClient.invalidateQueries({ queryKey: ['myPolicies'] });
-      setTimeout(() => navigate('/dashboard'), 3000);
-    },
-  });
-
-  const onSubmit = (data: ClaimFormValues) => {
-    submitMutation.mutate(data);
+  const client = useQueryClient();
+  const policies = useQuery({ queryKey: ['policies', 'eligible', term], queryFn: () => policyService.getAllPolicies(0, 100, term, 'ACTIVE') });
+  const selected = useQuery({ queryKey: ['policy', policyId], queryFn: () => policyService.getPolicyById(policyId), enabled: !!policyId });
+  const policy = selected.data;
+  const eligible = policies.data?.content.filter(p => p.startDate <= today() && p.endDate >= today()) || [];
+  const mutation = useMutation({ mutationFn: claimService.submitClaim, onSuccess: () => { void client.invalidateQueries(); } });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setFormError('');
+    const data = new FormData(event.currentTarget);
+    if (!policy || policy.status !== 'ACTIVE' || policy.startDate > today() || policy.endDate < today()) { setFormError('Choose an active, in-force policy.'); return; }
+    mutation.mutate({ policyId, claimAmount: Number(data.get('amount')), incidentDate: String(data.get('incident')), description: String(data.get('description')).trim() });
   };
-
-  if (profileLoading || policiesLoading) {
-    return (
-      <div className="flex items-center justify-center h-[50vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">File a New Claim</h1>
-        <p className="text-foreground/60 mt-1">Submit an incident report against one of your active policies.</p>
-      </div>
-
-      {successMsg && (
-        <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800/50 rounded-lg flex items-center text-green-700 dark:text-green-400 animate-in slide-in-from-top-2">
-          <CheckCircle2 className="w-5 h-5 mr-2" />
-          {successMsg}
-        </div>
-      )}
-
-      {activePolicies.length === 0 ? (
-        <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800/50">
-          <CardContent className="flex items-center p-6 text-orange-700 dark:text-orange-400">
-            <AlertCircle className="w-6 h-6 mr-4" />
-            <div>
-              <p className="font-semibold">No Active Policies Found</p>
-              <p className="text-sm">You must have an active policy before you can file a claim. If your policy is pending activation, please wait for an agent to process it.</p>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <FileText className="w-5 h-5 mr-2 text-primary-500" />
-                Incident Details
-              </CardTitle>
-              <CardDescription>Provide accurate details so our agents can review your claim quickly.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium text-foreground">Select Active Policy</label>
-                <div className="relative">
-                  <Activity className="absolute left-3 top-3 w-5 h-5 text-foreground/40" />
-                  <select
-                    className="w-full pl-10 p-2.5 bg-background border border-border rounded-lg text-foreground focus:ring-2 focus:ring-primary-500 outline-none transition-all appearance-none"
-                    {...register('policyId', { valueAsNumber: true })}
-                  >
-                    <option value="">-- Choose a Policy --</option>
-                    {activePolicies.map((p: any) => (
-                      <option key={p.id} value={p.id}>
-                        {p.policyName} ({p.policyNumber}) - Coverage: ${p.coverageAmount}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {errors.policyId && <p className="text-sm text-red-500">{errors.policyId.message}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Claim Amount ($)</label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-3 w-5 h-5 text-foreground/40" />
-                  <input
-                    type="number"
-                    className="w-full pl-10 p-2.5 bg-background border border-border rounded-lg text-foreground focus:ring-2 focus:ring-primary-500 outline-none transition-all"
-                    placeholder="2500"
-                    {...register('claimAmount', { valueAsNumber: true })}
-                  />
-                </div>
-                {errors.claimAmount && <p className="text-sm text-red-500">{errors.claimAmount.message}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Date of Incident</label>
-                <div className="relative">
-                  <Calendar className="absolute left-3 top-3 w-5 h-5 text-foreground/40" />
-                  <input
-                    type="date"
-                    className="w-full pl-10 p-2.5 bg-background border border-border rounded-lg text-foreground focus:ring-2 focus:ring-primary-500 outline-none transition-all"
-                    {...register('incidentDate')}
-                  />
-                </div>
-                {errors.incidentDate && <p className="text-sm text-red-500">{errors.incidentDate.message}</p>}
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium text-foreground">Incident Description</label>
-                <textarea
-                  className="w-full p-2.5 bg-background border border-border rounded-lg text-foreground focus:ring-2 focus:ring-primary-500 outline-none transition-all"
-                  placeholder="Describe what happened in detail..."
-                  rows={4}
-                  {...register('description')}
-                />
-                {errors.description && <p className="text-sm text-red-500">{errors.description.message}</p>}
-              </div>
-
-            </CardContent>
-          </Card>
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isSubmitting || submitMutation.isPending} className="w-full md:w-auto px-8">
-              {(isSubmitting || submitMutation.isPending) ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4 mr-2" />
-              )}
-              Submit Claim
-            </Button>
-          </div>
-        </form>
-      )}
-      
-    </div>
-  );
-};
+  if (policies.isPending) return <LoadingState />;
+  if (policies.error) return <ErrorState error={policies.error} retry={() => void policies.refetch()} />;
+  if (mutation.isSuccess) return <div className="page-stack"><PageHeader eyebrow="We have your request" title="Your claim is on its way." description="You can track its progress in your claims workspace." /><section className="panel"><div className="empty-state"><CheckCircle2 size={46} className="text-primary-600 mb-5" /><h3>{mutation.data.claimNumber}</h3><p>{money(mutation.data.claimAmount)} requested · Pending review<br />An agent will review your incident details and record a decision.</p><Button onClick={() => navigate('/claims')}>Track your claim<ArrowRight size={15} /></Button></div></section></div>;
+  return <div className="page-stack"><PageHeader eyebrow="Let’s take the next step" title="Tell us what happened." description="A few clear details help your agent give your claim the attention it needs." actions={<Button variant="outline" onClick={() => navigate('/claims')}><ArrowLeft size={14} />Back to claims</Button>} />{!eligible.length && !term && !policyId ? <section className="panel"><EmptyState title="You need active coverage first" description="Claims are available for active policies within their coverage dates. Your agent can help activate a pending application." action={<Button onClick={() => navigate('/policies')}>View your policies</Button>} /></section> : <form className="form-columns" onSubmit={submit}><div className="page-stack"><section className="panel"><div className="panel-header"><div><h2>01 / Choose your policy</h2><p>Only active, in-force coverage can be claimed against</p></div></div><div className="panel-body form-grid"><div className="field"><label htmlFor="policy-search">Find a policy</label><input id="policy-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search policy name or number…" /></div><div className="field"><label htmlFor="policy-select">Policy</label><select id="policy-select" required value={policyId || ''} onChange={e => setPolicyId(Number(e.target.value))}><option value="">Select active coverage</option>{policy && !eligible.some(p => p.id === policy.id) && <option value={policy.id}>{policy.policyName}</option>}{eligible.map(p => <option key={p.id} value={p.id}>{p.policyName} · {p.policyNumber}</option>)}</select></div></div></section><section className="panel"><div className="panel-header"><div><h2>02 / The incident details</h2><p>Include enough information for a considered review</p></div></div><div className="panel-body form-grid"><div className="field"><label htmlFor="claim-amount">Claim amount (INR)</label><input id="claim-amount" name="amount" type="number" min="1" step="0.01" max={policy?.coverageAmount} required placeholder="e.g. 25000" /><p className="field-hint">Cannot exceed the policy coverage.</p></div><div className="field"><label htmlFor="incident-date">Incident date</label><input id="incident-date" name="incident" type="date" min={policy?.startDate} max={policy?.endDate && policy.endDate < today() ? policy.endDate : today()} defaultValue={today()} required /></div><div className="field span-full"><label htmlFor="incident-description">What happened?</label><textarea id="incident-description" name="description" rows={6} minLength={20} maxLength={2000} placeholder="Describe the incident, what was affected, and any relevant details…" required /><p className="field-hint">20–2,000 characters. Avoid including payment card details or passwords.</p></div></div></section>{selected.error && <ErrorState error={selected.error} />}{mutation.error && <ErrorState error={mutation.error} />}{formError && <p role="alert" className="field-error">{formError}</p>}<div className="flex justify-end"><Button type="submit" isLoading={mutation.isPending} disabled={!policy || selected.isFetching || policy.status !== 'ACTIVE' || policy.startDate > today() || policy.endDate < today()}>Submit claim<ArrowRight size={15} /></Button></div></div><aside className="form-aside"><div className="quote-card"><ClipboardCheck size={26} className="text-primary-600" /><h2 className="text-lg font-medium mt-5">Here’s what happens next.</h2><div className="quote-row"><span>01</span><strong>Your claim is submitted</strong></div><div className="quote-row"><span>02</span><strong>An agent starts a review</strong></div><div className="quote-row"><span>03</span><strong>You receive a clear decision</strong></div><p>You can withdraw a claim while it is pending. Once a review begins, your agent will see it through to a decision.</p>{policy && <div className="mt-6 border-t border-border pt-5"><Shield size={20} /><p className="text-sm font-medium mt-3">{policy.policyName}</p><div className="quote-row"><span>Coverage</span><strong>{money(policy.coverageAmount)}</strong></div><p className="field-hint mt-3">{date(policy.startDate)} – {date(policy.endDate)}</p></div>}</div></aside></form>}</div>;
+}

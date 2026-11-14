@@ -1,101 +1,37 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { UnauthorizedPage } from './pages/auth/UnauthorizedPage';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import { jwtDecode } from 'jwt-decode';
 import { SidebarLayout } from './components/layout/SidebarLayout';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { useAuthStore } from './store/authStore';
-import { CustomerDashboard } from './pages/dashboard/CustomerDashboard';
-import { CustomerSettings } from './pages/dashboard/CustomerSettings';
-import { CustomerListPage } from './pages/dashboard/CustomerListPage';
-import { BuyPolicyPage } from './pages/dashboard/BuyPolicyPage';
-import { SubmitClaimPage } from './pages/dashboard/SubmitClaimPage';
-import { PolicyListPage } from './pages/dashboard/PolicyListPage';
-import { ClaimListPage } from './pages/dashboard/ClaimListPage';
-import { AgentDashboard } from './pages/dashboard/AgentDashboard';
-import { CustomerDetailPage } from './pages/dashboard/CustomerDetailPage';
-
-// A simple component to redirect users to their specific dashboard based on role
-const DashboardRouter = () => {
-  const role = useAuthStore((state) => state.role);
-  
-  if (role === 'ROLE_CUSTOMER') return <Navigate to="/dashboard/customer" replace />;
-  if (role === 'ROLE_AGENT' || role === 'ROLE_ADMIN') return <Navigate to="/dashboard/agent" replace />;
-  
-  return <Navigate to="/login" replace />;
-};
-
-function App() {
-  return (
-    <Router>
-      <Routes>
-        {/* Public Routes */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
-        {/* Protected Routes inside Sidebar Layout */}
-        <Route element={<SidebarLayout />}>
-          
-          {/* Main Entry - Redirects based on role */}
-          <Route path="/" element={<ProtectedRoute />}>
-            <Route index element={<DashboardRouter />} />
-          </Route>
-
-          {/* Customer Only Routes */}
-          <Route path="/dashboard/customer" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<CustomerDashboard />} />
-          </Route>
-
-          <Route path="/dashboard/settings" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<CustomerSettings />} />
-          </Route>
-
-          <Route path="/dashboard/policies/new" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<BuyPolicyPage />} />
-          </Route>
-
-          <Route path="/policies" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<PolicyListPage />} />
-          </Route>
-
-          <Route path="/claims" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<ClaimListPage />} />
-          </Route>
-
-          <Route path="/dashboard/claims/new" element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}>
-            <Route index element={<SubmitClaimPage />} />
-          </Route>
-
-          {/* Agent Only Routes */}
-          <Route path="/dashboard/agent" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<AgentDashboard />} />
-          </Route>
-
-          <Route path="/customers" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<CustomerListPage />} />
-          </Route>
-
-          <Route path="/customers/:id" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<CustomerDetailPage />} />
-          </Route>
-          
-          <Route path="/policies/all" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<PolicyListPage />} />
-          </Route>
-
-          <Route path="/claims/queue" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<ClaimListPage />} />
-          </Route>
-
-          <Route path="/risk" element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}>
-            <Route index element={<div className="p-8">Risk Assessment Component (Coming Soon)</div>} />
-          </Route>
-
-        </Route>
-      </Routes>
-    </Router>
-  );
+import { LoadingState } from './components/ui/Feedback';
+const LoginPage = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const CustomerDashboard = lazy(() => import('./pages/dashboard/CustomerDashboard').then(m => ({ default: m.CustomerDashboard })));
+const AgentDashboard = lazy(() => import('./pages/dashboard/AgentDashboard').then(m => ({ default: m.AgentDashboard })));
+const CustomerSettings = lazy(() => import('./pages/dashboard/CustomerSettings').then(m => ({ default: m.CustomerSettings })));
+const CustomerListPage = lazy(() => import('./pages/dashboard/CustomerListPage').then(m => ({ default: m.CustomerListPage })));
+const CustomerDetailPage = lazy(() => import('./pages/dashboard/CustomerDetailPage').then(m => ({ default: m.CustomerDetailPage })));
+const PolicyListPage = lazy(() => import('./pages/dashboard/PolicyListPage').then(m => ({ default: m.PolicyListPage })));
+const ClaimListPage = lazy(() => import('./pages/dashboard/ClaimListPage').then(m => ({ default: m.ClaimListPage })));
+const BuyPolicyPage = lazy(() => import('./pages/dashboard/BuyPolicyPage').then(m => ({ default: m.BuyPolicyPage })));
+const SubmitClaimPage = lazy(() => import('./pages/dashboard/SubmitClaimPage').then(m => ({ default: m.SubmitClaimPage })));
+const RiskPage = lazy(() => import('./pages/dashboard/RiskPage').then(m => ({ default: m.RiskPage })));
+function DashboardRouter() { return <Navigate replace to={useAuthStore(s => s.role) === 'ROLE_CUSTOMER' ? '/dashboard/customer' : '/dashboard/agent'} />; }
+function SessionExpiry() {
+  const token = useAuthStore(s => s.token);
+  useEffect(() => { if (!token) return; let timer: number; try { const remaining = jwtDecode<{ exp: number }>(token).exp * 1000 - Date.now(); timer = window.setTimeout(() => useAuthStore.getState().logout(), Math.max(0, remaining)); } catch { useAuthStore.getState().logout(); } return () => window.clearTimeout(timer); }, [token]);
+  return null;
 }
-
-export default App;
+export default function App() {
+  return <MotionConfig reducedMotion="user"><BrowserRouter><SessionExpiry /><Suspense fallback={<div className="p-8"><LoadingState /></div>}><Routes>
+    <Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} />
+    <Route path="/unauthorized" element={<div className="empty-state min-h-screen justify-center"><h1 className="text-3xl">This workspace is restricted.</h1><p>Your account doesn’t have access to this page.</p><Link className="text-link" to="/">Return to your workspace →</Link></div>} />
+    <Route element={<ProtectedRoute />}><Route element={<SidebarLayout />}><Route index element={<DashboardRouter />} /><Route path="dashboard" element={<Navigate to="/" replace />} />
+      <Route path="dashboard/policies/new" element={<BuyPolicyPage />} />
+      <Route element={<ProtectedRoute allowedRoles={['ROLE_CUSTOMER']} />}><Route path="dashboard/customer" element={<CustomerDashboard />} /><Route path="dashboard/settings" element={<CustomerSettings />} /><Route path="policies" element={<PolicyListPage />} /><Route path="claims" element={<ClaimListPage />} /><Route path="dashboard/claims/new" element={<SubmitClaimPage />} /></Route>
+      <Route element={<ProtectedRoute allowedRoles={['ROLE_AGENT', 'ROLE_ADMIN']} />}><Route path="dashboard/agent" element={<AgentDashboard />} /><Route path="customers" element={<CustomerListPage />} /><Route path="customers/:id" element={<CustomerDetailPage />} /><Route path="policies/all" element={<PolicyListPage />} /><Route path="claims/queue" element={<ClaimListPage />} /><Route path="risk" element={<RiskPage />} /></Route>
+    </Route></Route><Route path="*" element={<div className="empty-state min-h-screen justify-center"><p className="eyebrow">404 / A small detour</p><h1 className="text-3xl">Let’s get you back on track.</h1><p>This page isn’t part of your workspace.</p><Link className="text-link" to="/">Return home →</Link></div>} />
+  </Routes></Suspense></BrowserRouter></MotionConfig>;
+}

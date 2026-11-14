@@ -1,34 +1,12 @@
-import { api as axiosInstance } from '../axiosInstance';
-import type { ApiResponse, ClaimResponse, PaginatedResponse } from '../../types/api';
-
+import { api } from '../axiosInstance';
+import type { ApiResponse, ClaimRequest, ClaimResponse, ClaimStatus, PaginatedResponse } from '../../types/api';
 export const claimService = {
-  getClaimsByPolicy: async (policyId: number): Promise<ClaimResponse[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ClaimResponse[]>>(`/claims/policy/${policyId}`);
-    return data.data;
-  },
-
-  getAllClaims: async (page = 0, size = 10): Promise<PaginatedResponse<ClaimResponse>> => {
-    const { data } = await axiosInstance.get<ApiResponse<PaginatedResponse<ClaimResponse>>>(`/claims?page=${page}&size=${size}`);
-    return data.data;
-  },
-
-  getClaimById: async (id: number): Promise<ClaimResponse> => {
-    const { data } = await axiosInstance.get<ApiResponse<ClaimResponse>>(`/claims/${id}`);
-    return data.data;
-  },
-
-  submitClaim: async (claimData: any): Promise<ClaimResponse> => {
-    const { data } = await axiosInstance.post<ApiResponse<ClaimResponse>>('/claims', claimData);
-    return data.data;
-  },
-
-  approveClaim: async (id: number, reviewNotes: string): Promise<ClaimResponse> => {
-    const { data } = await axiosInstance.post<ApiResponse<ClaimResponse>>(`/claims/${id}/approve`, { reviewNotes });
-    return data.data;
-  },
-
-  rejectClaim: async (id: number, reviewNotes: string): Promise<ClaimResponse> => {
-    const { data } = await axiosInstance.post<ApiResponse<ClaimResponse>>(`/claims/${id}/reject`, { reviewNotes });
-    return data.data;
-  }
+  getClaimsByPolicy: async (id: number) => (await api.get<ApiResponse<PaginatedResponse<ClaimResponse>>>(`/claims/policy/${id}`)).data.data,
+  getAllClaims: async (page = 0, size = 20, status?: ClaimStatus) => (await api.get<ApiResponse<PaginatedResponse<ClaimResponse>>>('/claims', { params: { page, size, status } })).data.data,
+  getClaimById: async (id: number) => (await api.get<ApiResponse<ClaimResponse>>(`/claims/${id}`)).data.data,
+  submitClaim: async (body: ClaimRequest) => (await api.post<ApiResponse<ClaimResponse>>('/claims', body)).data.data,
+  startReview: async (id: number) => (await api.post<ApiResponse<ClaimResponse>>(`/claims/${id}/review`)).data.data,
+  withdraw: async (id: number) => (await api.post<ApiResponse<ClaimResponse>>(`/claims/${id}/withdraw`)).data.data,
+  approveClaim: async (id: number, reviewNotes: string) => (await api.post<ApiResponse<ClaimResponse>>(`/claims/${id}/approve`, { reviewNotes })).data.data,
+  rejectClaim: async (id: number, reviewNotes: string) => (await api.post<ApiResponse<ClaimResponse>>(`/claims/${id}/reject`, { reviewNotes })).data.data,
 };

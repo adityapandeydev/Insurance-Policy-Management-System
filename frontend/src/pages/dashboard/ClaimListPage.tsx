@@ -1,218 +1,34 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, AlertCircle, CheckCircle, Ban, MessageSquare } from 'lucide-react';
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../components/ui/Table';
-import { Badge } from '../../components/ui/Badge';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowUpRight, ClipboardCheck, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/Badge';
+import { Dialog } from '../../components/ui/Dialog';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/Feedback';
+import { Pagination } from '../../components/ui/Pagination';
 import { claimService } from '../../api/services/claimService';
 import { useAuthStore } from '../../store/authStore';
-
-export const ClaimListPage = () => {
+import { date, label, money } from '../../lib/format';
+import type { ClaimResponse, ClaimStatus } from '../../types/api';
+const statuses: ClaimStatus[] = ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'WITHDRAWN'];
+type Action = 'review' | 'approve' | 'reject' | 'withdraw';
+export function ClaimListPage() {
+  const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const [reviewingClaimId, setReviewingClaimId] = useState<number | null>(null);
-  const [reviewNotes, setReviewNotes] = useState('');
-  
-  const queryClient = useQueryClient();
-  const { role } = useAuthStore();
-  const isAgent = role === 'ROLE_AGENT' || role === 'ROLE_ADMIN';
-
-  const { data: claimsData, isLoading } = useQuery({
-    queryKey: ['allClaims', page],
-    queryFn: () => claimService.getAllClaims(page, 20),
-  });
-
-  const approveMutation = useMutation({
-    mutationFn: ({ id, notes }: { id: number, notes: string }) => claimService.approveClaim(id, notes),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allClaims'] });
-      setReviewingClaimId(null);
-      setReviewNotes('');
-    },
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, notes }: { id: number, notes: string }) => claimService.rejectClaim(id, notes),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allClaims'] });
-      setReviewingClaimId(null);
-      setReviewNotes('');
-    },
-  });
-
-  const handleApprove = () => {
-    if (reviewingClaimId && reviewNotes.length > 5) {
-      approveMutation.mutate({ id: reviewingClaimId, notes: reviewNotes });
-    } else {
-      alert("Please provide at least 5 characters of review notes.");
-    }
-  };
-
-  const handleReject = () => {
-    if (reviewingClaimId && reviewNotes.length > 5) {
-      rejectMutation.mutate({ id: reviewingClaimId, notes: reviewNotes });
-    } else {
-      alert("Please provide at least 5 characters of review notes for rejection.");
-    }
-  };
-
-  return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
-      
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">
-          {isAgent ? 'Claims Queue' : 'My Claims'}
-        </h1>
-        <p className="text-foreground/60 mt-1">
-          {isAgent ? 'Review and process incoming customer insurance claims.' : 'Track the status of your filed claims.'}
-        </p>
-      </div>
-
-      {reviewingClaimId && (
-        <Card className="border-primary-500 shadow-md">
-          <CardHeader className="bg-primary-50 dark:bg-primary-900/10">
-            <CardTitle className="text-primary-700 flex items-center">
-              <MessageSquare className="w-5 h-5 mr-2" />
-              Claim Review Action
-            </CardTitle>
-            <CardDescription>You are reviewing claim ID: {reviewingClaimId}</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Review Notes (Required)</label>
-              <textarea
-                className="w-full p-3 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-                placeholder="Detail the reason for approval or rejection..."
-                rows={3}
-                value={reviewNotes}
-                onChange={(e) => setReviewNotes(e.target.value)}
-              />
-            </div>
-            <div className="flex gap-4 justify-end">
-              <Button variant="outline" onClick={() => setReviewingClaimId(null)}>Cancel</Button>
-              <Button 
-                variant="outline" 
-                className="text-red-600 border-red-200 hover:bg-red-50"
-                onClick={handleReject}
-                disabled={rejectMutation.isPending || approveMutation.isPending}
-              >
-                {rejectMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Ban className="w-4 h-4 mr-2" />}
-                Reject Claim
-              </Button>
-              <Button 
-                className="bg-green-600 hover:bg-green-700 text-white"
-                onClick={handleApprove}
-                disabled={rejectMutation.isPending || approveMutation.isPending}
-              >
-                {approveMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle className="w-4 h-4 mr-2" />}
-                Approve Claim
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <AlertCircle className="w-5 h-5 mr-2 text-primary-500" />
-            Claims Directory
-          </CardTitle>
-          <CardDescription>
-            {claimsData?.totalElements || 0} total claims found.
-          </CardDescription>
-        </CardHeader>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Claim Number</TableHead>
-              {isAgent && <TableHead>Customer ID</TableHead>}
-              <TableHead>Policy ID</TableHead>
-              <TableHead>Amount</TableHead>
-              <TableHead>Incident Date</TableHead>
-              <TableHead>Status</TableHead>
-              {isAgent && <TableHead>Actions</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <tbody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={isAgent ? 7 : 6} className="text-center py-12">
-                  <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary-500" />
-                </TableCell>
-              </TableRow>
-            ) : claimsData?.content && claimsData.content.length > 0 ? (
-              claimsData.content.map((claim) => (
-                <TableRow key={claim.id}>
-                  <TableCell className="font-medium text-primary-600 dark:text-primary-400">
-                    {claim.claimNumber}
-                  </TableCell>
-                  {isAgent && (
-                    <TableCell>#{claim.customerId}</TableCell>
-                  )}
-                  <TableCell>#{claim.policyId}</TableCell>
-                  <TableCell>${claim.claimAmount.toLocaleString()}</TableCell>
-                  <TableCell>{new Date(claim.incidentDate).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <Badge variant={
-                      claim.status === 'APPROVED' ? 'success' : 
-                      claim.status === 'PENDING' || claim.status === 'UNDER_REVIEW' ? 'warning' : 
-                      claim.status === 'REJECTED' ? 'destructive' : 'default'
-                    }>
-                      {claim.status}
-                    </Badge>
-                  </TableCell>
-                  {isAgent && (
-                    <TableCell>
-                      {(claim.status === 'PENDING' || claim.status === 'UNDER_REVIEW') && (
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={() => setReviewingClaimId(claim.id)}
-                          disabled={reviewingClaimId === claim.id}
-                        >
-                          Review
-                        </Button>
-                      )}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={isAgent ? 7 : 6} className="text-center py-12 text-foreground/50">
-                  <AlertCircle className="w-8 h-8 mx-auto mb-3 text-foreground/30" />
-                  No claims found.
-                </TableCell>
-              </TableRow>
-            )}
-          </tbody>
-        </Table>
-        
-        {/* Simple Pagination */}
-        {claimsData && claimsData.totalPages > 1 && (
-          <div className="p-4 border-t border-border flex items-center justify-between">
-            <Button 
-              variant="outline" 
-              onClick={() => setPage(p => Math.max(0, p - 1))}
-              disabled={page === 0}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-foreground/60">
-              Page {page + 1} of {claimsData.totalPages}
-            </span>
-            <Button 
-              variant="outline" 
-              onClick={() => setPage(p => Math.min(claimsData.totalPages - 1, p + 1))}
-              disabled={page === claimsData.totalPages - 1}
-            >
-              Next
-            </Button>
-          </div>
-        )}
-      </Card>
-    </div>
-  );
-};
+  const [selected, setSelected] = useState<ClaimResponse | null>(null);
+  const [notes, setNotes] = useState('');
+  const [decision, setDecision] = useState<Action | null>(null);
+  const [formError, setFormError] = useState('');
+  const staff = useAuthStore(s => s.role !== 'ROLE_CUSTOMER');
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const raw = params.get('status');
+  const status = statuses.includes(raw as ClaimStatus) ? raw as ClaimStatus : undefined;
+  const query = useQuery({ queryKey: ['claims', page, status], queryFn: () => claimService.getAllClaims(page, 12, status) });
+  const mutation = useMutation({ mutationFn: ({ id, action }: { id: number; action: Action }) => action === 'review' ? claimService.startReview(id) : action === 'withdraw' ? claimService.withdraw(id) : action === 'approve' ? claimService.approveClaim(id, notes.trim()) : claimService.rejectClaim(id, notes.trim()), onSuccess: data => { setSelected(data); setDecision(null); setNotes(''); void client.invalidateQueries(); } });
+  const close = () => { if (!mutation.isPending) { setSelected(null); setDecision(null); setNotes(''); setFormError(''); mutation.reset(); } };
+  const act = (action: Action) => { if (!selected) return; if ((action === 'approve' || action === 'reject') && notes.trim().length < 10) { setFormError('Please add at least 10 characters explaining your decision.'); return; } setFormError(''); mutation.mutate({ id: selected.id, action }); };
+  return <div className="page-stack"><PageHeader eyebrow="Care, through every claim" title={staff ? 'Claims workspace' : 'Your claims'} description={staff ? 'Give every request the attention it deserves. Review the facts, record a decision, and keep a clear history.' : 'From the first report to a final decision, follow every step of your claim.'} actions={!staff && <Button onClick={() => navigate('/dashboard/claims/new')}><Plus size={15} />File a claim</Button>} /><section className="panel"><div className="toolbar"><div className="filter-tabs" aria-label="Filter claims"><button aria-pressed={!status} onClick={() => { setParams({}); setPage(0); }}>All claims</button>{statuses.map(s => <button aria-pressed={status === s} key={s} onClick={() => { setParams({ status: s }); setPage(0); }}>{label(s)}</button>)}</div><span className="text-[10px] text-foreground/50">{query.data?.totalElements ?? '—'} results</span></div>{query.isPending ? <LoadingState /> : query.error ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : !query.data?.content.length ? <EmptyState title={status ? 'No claims with this status' : 'A clear claims history'} description={status ? 'Choose another status to see more claims.' : 'New claims will appear here with their latest progress.'} /> : <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Claim</th>{staff && <th>Customer</th>}<th>Policy</th><th>Amount</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{query.data.content.map(c => <tr key={c.id}><td><p className="table-primary">{c.claimNumber}</p><p className="table-secondary">Submitted {date(c.submittedAt)}</p></td>{staff && <td><p className="table-primary">{c.customerName}</p><p className="table-secondary">{c.customerEmail}</p></td>}<td><p className="table-primary">{c.policyName}</p><p className="table-secondary">{c.policyNumber}</p></td><td>{money(c.claimAmount)}</td><td><StatusBadge status={c.status} /></td><td><button className="icon-button" aria-label={`View claim ${c.claimNumber}`} onClick={() => setSelected(c)}><ArrowUpRight size={17} /></button></td></tr>)}</tbody></table></div>}{query.data && <Pagination page={page} totalPages={query.data.totalPages} total={query.data.totalElements} onChange={setPage} />}</section><div className="attention-strip"><ClipboardCheck size={18} /><div><strong>A considered decision, with a clear record.</strong><p>Pending → Under review → Approved or rejected. Customers can withdraw a pending claim. Final decisions cannot be changed.</p></div></div>
+  <Dialog open={!!selected} onClose={close} title="Claim details" description={selected?.claimNumber}>{selected && <><div className="flex items-center justify-between mb-6"><StatusBadge status={selected.status} /><span className="text-sm font-medium">{money(selected.claimAmount)}</span></div><dl className="detail-grid"><div><dt>Policy</dt><dd>{selected.policyName}</dd></div><div><dt>Customer</dt><dd>{selected.customerName}</dd></div><div><dt>Incident date</dt><dd>{date(selected.incidentDate)}</dd></div><div><dt>Submitted</dt><dd>{date(selected.submittedAt)}</dd></div><div className="span-full"><dt>Incident description</dt><dd className="leading-6 whitespace-pre-wrap">{selected.description}</dd></div>{selected.reviewNotes && <div className="span-full"><dt>Decision notes · {date(selected.reviewedAt)}</dt><dd className="leading-6 whitespace-pre-wrap">{selected.reviewNotes}</dd></div>}</dl>{staff && selected.status === 'UNDER_REVIEW' && <div className="field mt-6"><label htmlFor="review-notes">Decision notes</label><textarea id="review-notes" value={notes} onChange={e => { setNotes(e.target.value); setDecision(null); }} rows={4} minLength={10} maxLength={1000} placeholder="Record the evidence and reason for your decision…" /><p className="field-hint">10–1,000 characters. These notes are visible to the customer.</p></div>}{formError && <p role="alert" className="field-error mt-3">{formError}</p>}{decision && <div className="attention-strip mt-5"><p>{decision === 'withdraw' ? 'Withdraw this claim? You cannot reopen it.' : `${decision === 'approve' ? 'Approve' : 'Reject'} this claim with the notes above? This decision is final.`}</p></div>}{mutation.error && <div className="mt-4"><ErrorState error={mutation.error} /></div>}<div className="dialog-actions"><Button variant="outline" onClick={close} disabled={mutation.isPending}>Close</Button>{staff && selected.status === 'PENDING' && <Button isLoading={mutation.isPending} onClick={() => act('review')}>Start review</Button>}{staff && selected.status === 'UNDER_REVIEW' && !decision && <><Button variant="outline" onClick={() => { if (notes.trim().length < 10) setFormError('Please provide at least 10 characters of decision notes.'); else { setDecision('reject'); setFormError(''); } }}>Reject claim</Button><Button onClick={() => { if (notes.trim().length < 10) setFormError('Please provide at least 10 characters of decision notes.'); else { setDecision('approve'); setFormError(''); } }}>Approve claim</Button></>}{!staff && selected.status === 'PENDING' && !decision && <Button variant="outline" onClick={() => setDecision('withdraw')}>Withdraw claim</Button>}{decision && <Button variant={decision === 'approve' ? 'primary' : 'danger'} isLoading={mutation.isPending} onClick={() => act(decision)}>Confirm {decision === 'approve' ? 'approval' : decision === 'reject' ? 'rejection' : 'withdrawal'}</Button>}</div></>}</Dialog></div>;
+}

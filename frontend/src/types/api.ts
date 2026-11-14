@@ -1,7 +1,7 @@
 export type Role = 'ROLE_CUSTOMER' | 'ROLE_AGENT' | 'ROLE_ADMIN';
 export type PolicyStatus = 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
-export type PolicyType = 'HEALTH' | 'AUTO' | 'HOME' | 'LIFE' | 'TRAVEL';
-export type ClaimStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PAID';
+export type PolicyType = 'HEALTH' | 'VEHICLE' | 'PROPERTY' | 'LIFE' | 'TRAVEL';
+export type ClaimStatus = 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -20,6 +20,7 @@ export interface CustomerResponse {
   emergencyContactPhone: string;
   occupation: string;
   age: number;
+  enabled: boolean;
   userId: number;
   firstName: string;
   lastName: string;
@@ -74,6 +75,7 @@ export interface ClaimResponse {
 }
 
 export interface DashboardResponse {
+  totalCoverage: number | null;
   totalCustomers: number;
   totalPolicies: number;
   activePolicies: number;
@@ -108,4 +110,22 @@ export interface PaginatedResponse<T> {
   first: boolean;
   numberOfElements: number;
   empty: boolean;
+}
+
+export interface PolicyRequest {
+  policyName: string;
+  policyType: PolicyType;
+  description?: string;
+  coverageAmount: number;
+  startDate: string;
+  endDate: string;
+  premiumFrequency: 'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL';
+  customerId: number;
+}
+export interface ClaimRequest { policyId: number; description: string; claimAmount: number; incidentDate: string }
+export interface RegisterRequest { firstName: string; lastName: string; email: string; password: string; phoneNumber?: string; dateOfBirth?: string; address?: string }
+export interface RiskAssessmentResponse {
+  id: number; customerId: number; customerName: string; ageScore: number; coverageScore: number;
+  claimHistoryScore: number; totalRiskScore: number; riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  assessmentNotes: string; premiumMultiplier: number; assessedAt: string;
 }

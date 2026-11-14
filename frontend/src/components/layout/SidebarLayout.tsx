@@ -1,166 +1,35 @@
-import { useState } from 'react';
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Activity, ArrowUpRight, ChevronsUpDown, CircleHelp, FileText, LayoutDashboard, LogOut, Menu, Search, Settings2, Shield, Users, X, ClipboardCheck, Plus } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { ThemeToggle } from '../common/ThemeToggle';
-import { 
-  Shield, 
-  LayoutDashboard, 
-  FileText, 
-  AlertCircle, 
-  Users, 
-  Activity,
-  LogOut,
-  Menu,
-  X,
-  User as UserIcon
-} from 'lucide-react';
+import { CommandMenu } from './CommandMenu';
 
-export const SidebarLayout = () => {
+export function SidebarLayout() {
   const { role, username, logout } = useAuthStore();
-  const navigate = useNavigate();
+  const [mobile, setMobile] = useState(false);
+  const [command, setCommand] = useState(false);
+  const [help, setHelp] = useState(false);
   const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  const customerLinks = [
-    { name: 'Dashboard', path: '/dashboard/customer', icon: <LayoutDashboard size={20} /> },
-    { name: 'My Policies', path: '/policies', icon: <FileText size={20} /> },
-    { name: 'My Claims', path: '/claims', icon: <AlertCircle size={20} /> },
-  ];
-
-  const agentLinks = [
-    { name: 'Dashboard', path: '/dashboard/agent', icon: <LayoutDashboard size={20} /> },
-    { name: 'Customers', path: '/customers', icon: <Users size={20} /> },
-    { name: 'Policies', path: '/policies/all', icon: <FileText size={20} /> },
-    { name: 'Claims Queue', path: '/claims/queue', icon: <AlertCircle size={20} /> },
-    { name: 'Risk Assessment', path: '/risk', icon: <Activity size={20} /> },
-  ];
-
-  const links = role === 'ROLE_CUSTOMER' ? customerLinks : agentLinks;
-
-  return (
-    <div className="flex h-screen bg-background overflow-hidden selection:bg-primary-500 selection:text-white">
-      
-      {/* Mobile Menu Overlay */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{ 
-          x: isMobileMenuOpen ? 0 : -320,
-        }}
-        className="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-card border-r border-border shadow-xl lg:shadow-none lg:translate-x-0 flex flex-col transition-transform duration-300 ease-in-out lg:!transform-none"
-      >
-        <div className="p-6 flex items-center justify-between">
-          <div className="flex items-center gap-3 text-primary-600 dark:text-primary-400">
-            <Shield className="h-8 w-8" />
-            <span className="text-xl font-bold text-foreground">SecureInsure</span>
-          </div>
-          <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden text-foreground/50 hover:text-foreground">
-            <X size={24} />
-          </button>
-        </div>
-
-        {/* User Profile Card (Clickable) */}
-        <div className="px-6 mb-4">
-          <NavLink
-            to="/dashboard/settings"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-3 p-3 rounded-xl transition-all duration-200 border cursor-pointer hover:bg-foreground/[0.03] ${
-                isActive
-                  ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-100 dark:border-primary-800/30 shadow-sm'
-                  : 'bg-background border-border shadow-sm'
-              }`
-            }
-          >
-            <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center flex-shrink-0 text-primary-700 dark:text-primary-400 font-bold border border-primary-200 dark:border-primary-800/50">
-              {username?.charAt(0).toUpperCase()}
-            </div>
-            <div className="overflow-hidden">
-              <p className="text-sm font-semibold text-foreground truncate">{username}</p>
-              <p className="text-xs text-foreground/60 truncate capitalize">{role?.replace('ROLE_', '').toLowerCase()}</p>
-            </div>
-          </NavLink>
-        </div>
-
-        <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
-          {links.map((link) => (
-            <NavLink
-              key={link.path}
-              to={link.path}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `
-                flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200
-                ${isActive 
-                  ? 'bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400' 
-                  : 'text-foreground/70 hover:bg-foreground/5 hover:text-foreground'}
-              `}
-            >
-              {link.icon}
-              {link.name}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-border flex items-center gap-2">
-          <ThemeToggle />
-          <button 
-            onClick={handleLogout}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors font-medium text-sm"
-          >
-            <LogOut size={18} />
-            Sign Out
-          </button>
-        </div>
-      </motion.aside>
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        
-        {/* Mobile Header */}
-        <header className="lg:hidden bg-card border-b border-border p-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-primary-600 dark:text-primary-400">
-            <Shield className="h-6 w-6" />
-            <span className="font-bold text-foreground">SecureInsure</span>
-          </div>
-          <button onClick={() => setIsMobileMenuOpen(true)} className="text-foreground/70 hover:text-foreground">
-            <Menu size={24} />
-          </button>
-        </header>
-
-        {/* Page Content with Framer Motion AnimatePresence */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-8 bg-background relative">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="h-full"
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      </div>
-    </div>
-  );
-};
+  const navigate = useNavigate();
+  const reduce = useReducedMotion();
+  const customer = role === 'ROLE_CUSTOMER';
+  const links = customer ? [ { title: 'Overview', path: '/dashboard/customer', icon: LayoutDashboard }, { title: 'My policies', path: '/policies', icon: Shield }, { title: 'My claims', path: '/claims', icon: ClipboardCheck } ] : [ { title: 'Overview', path: '/dashboard/agent', icon: LayoutDashboard }, { title: 'Customers', path: '/customers', icon: Users }, { title: 'Policies', path: '/policies/all', icon: Shield }, { title: 'Claims queue', path: '/claims/queue', icon: ClipboardCheck }, { title: 'Risk assessments', path: '/risk', icon: Activity } ];
+  const current = links.find(l => location.pathname === l.path)?.title || (location.pathname.includes('new') ? 'New application' : location.pathname.includes('settings') ? 'Profile settings' : 'Customer details');
+  useEffect(() => { const handler = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setCommand(v => !v); } if (e.key === 'Escape') setMobile(false); }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, []);
+  return <div className="app-shell"><a href="#main-content" className="skip-link">Skip to content</a>{mobile && <button className="sidebar-overlay" aria-label="Close navigation" onClick={() => setMobile(false)} />}
+    <aside className={`workspace-sidebar ${mobile ? 'is-open' : ''}`}>
+      <NavLink className="brand" to="/" aria-label="SecureInsure home"><span className="brand-mark"><Shield size={22} strokeWidth={2.2} /></span><span>Secure<span className="brand-light">Insure</span><small>Protection, connected.</small></span></NavLink>
+      <button className="sidebar-mobile-close icon-button" aria-label="Close navigation" onClick={() => setMobile(false)}><X size={20} /></button>
+      <div className="workspace-switch"><div className="workspace-icon">{role === 'ROLE_ADMIN' ? 'A' : customer ? 'P' : 'S'}</div><div><strong>{customer ? 'Personal workspace' : role === 'ROLE_ADMIN' ? 'Administration' : 'Agent workspace'}</strong><small>{customer ? 'Your protection hub' : 'Insurance operations'}</small></div><ChevronsUpDown size={14} /></div>
+      <p className="nav-label">Workspace</p><nav aria-label="Main navigation">{links.map(({ title, path, icon: Icon }) => <NavLink key={path} to={path} end onClick={() => setMobile(false)} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Icon size={18} />{title}{location.pathname === path && <motion.span layoutId="nav-dot" className="nav-active-dot" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}</NavLink>)}</nav>
+      <div className="sidebar-bottom"><div className="sidebar-note"><div className="flex justify-between"><Shield size={19} /><span className="mini-tag">Made for you</span></div><strong>A little more peace of mind.</strong><p>Coverage that keeps up with life.</p><button onClick={() => { navigate('/dashboard/policies/new'); setMobile(false); }}>Explore coverage<ArrowUpRight size={15} /></button></div>
+      {customer && <NavLink to="/dashboard/settings" className="nav-item" onClick={() => setMobile(false)}><Settings2 size={18} />Profile & settings</NavLink>}
+      <button className="nav-item w-full" onClick={() => setHelp(v => !v)}><CircleHelp size={18} />Workspace guide</button>{help && <div className="help-note">{customer ? 'Complete your profile, apply for coverage, then track policies and claims here. An agent activates your policy.' : 'Create a customer, issue and activate a policy, then review claims. Run a risk assessment before quoting new coverage.'}</div>}
+      <div className="sidebar-user"><span className="avatar">{username?.charAt(0).toUpperCase()}</span><div><strong>{username?.split('@')[0].replaceAll('.', ' ')}</strong><small>{role?.replace('ROLE_', '').toLowerCase()}</small></div><button className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => { logout(); navigate('/login'); }}><LogOut size={17} /></button></div></div>
+    </aside>
+    <div className="workspace-body"><header className="topbar"><div className="topbar-breadcrumb"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobile(true)}><Menu size={20} /></button><span className="breadcrumb-home">Workspace</span><span className="breadcrumb-slash">/</span><strong>{current}</strong></div><div className="topbar-actions"><button className="search-trigger" onClick={() => setCommand(true)}><Search size={16} /><span>Jump to…</span><kbd>Ctrl K</kbd></button><ThemeToggle /><span className="topbar-divider" /><button className="icon-button" aria-label="Create a policy" onClick={() => navigate('/dashboard/policies/new')}><Plus size={19} /></button><span className="avatar avatar-small">{username?.charAt(0).toUpperCase()}</span></div></header>
+      <main id="main-content" className="workspace-main" tabIndex={-1}><AnimatePresence mode="wait" initial={false}><motion.div key={location.pathname} initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : -5 }} transition={{ duration: reduce ? 0 : 0.2 }} className="page-content"><Outlet /></motion.div></AnimatePresence><footer className="workspace-footer"><span><Shield size={12} />SecureInsure · Built around your peace of mind</span><span><FileText size={12} />All amounts in INR</span></footer></main>
+    </div><CommandMenu open={command} onClose={() => setCommand(false)} customer={customer} /></div>;
+}
