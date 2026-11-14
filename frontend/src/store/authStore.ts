@@ -6,7 +6,7 @@ interface JwtPayload { sub: string; exp: number; role: Role; userId: number; ful
 const empty = { token: null, role: null, userId: null, username: null };
 function session(token: string) {
   const decoded = jwtDecode<JwtPayload>(token);
-  if (!Number.isFinite(decoded.exp) || decoded.exp * 1000 <= Date.now() || !['ROLE_CUSTOMER', 'ROLE_AGENT', 'ROLE_ADMIN'].includes(decoded.role) || !decoded.userId) throw new Error('Your session is invalid or has expired. Please sign in again.');
+  if (!Number.isFinite(decoded.exp) || decoded.exp * 1000 <= Date.now() || !['ROLE_CUSTOMER', 'ROLE_AGENT', 'ROLE_ADMIN'].includes(decoded.role) || !Number.isSafeInteger(decoded.userId) || decoded.userId <= 0 || typeof decoded.sub !== 'string' || !decoded.sub) throw new Error('Your session is invalid or has expired. Please sign in again.');
   return { token, role: decoded.role, userId: decoded.userId, username: decoded.fullName || decoded.sub };
 }
 interface AuthState { token: string | null; role: Role | null; userId: number | null; username: string | null; setToken: (token: string) => void; logout: () => void; isAuthenticated: () => boolean }

@@ -21,6 +21,8 @@ export interface CustomerResponse {
   occupation: string;
   age: number;
   enabled: boolean;
+  agentId: number | null;
+  agentName: string | null;
   userId: number;
   firstName: string;
   lastName: string;
@@ -129,3 +131,5 @@ export interface RiskAssessmentResponse {
   claimHistoryScore: number; totalRiskScore: number; riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
   assessmentNotes: string; premiumMultiplier: number; assessedAt: string;
 }
+
+export interface TeamMember { id: number; firstName: string; lastName: string; email: string; role: Role; enabled: boolean; assignedCustomers: number }

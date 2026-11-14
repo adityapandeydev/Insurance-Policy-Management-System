@@ -1,111 +1,40 @@
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Mail, Phone, MapPin, Calendar, Activity, Loader2, Shield } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Activity, ArrowLeft, ArrowUpRight, Pencil, Plus, Shield } from 'lucide-react';
 import { customerService } from '../../api/services/customerService';
+import { policyService } from '../../api/services/policyService';
+import { api } from '../../api/axiosInstance';
 import { useAuthStore } from '../../store/authStore';
-
-export const CustomerDetailPage = () => {
-  const { id } = useParams<{ id: string }>();
+import { ProfileEditor } from '../../components/customers/ProfileEditor';
+import { Button } from '../../components/ui/Button';
+import { Badge, StatusBadge } from '../../components/ui/Badge';
+import { Dialog } from '../../components/ui/Dialog';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/Feedback';
+import { Pagination } from '../../components/ui/Pagination';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { date, money } from '../../lib/format';
+import type { ApiResponse, PaginatedResponse, TeamMember } from '../../types/api';
+export function CustomerDetailPage() {
+  const { id: rawId } = useParams();
+  const id = Number(rawId);
+  const [edit, setEdit] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [agentId, setAgentId] = useState('');
+  const [agentSearch, setAgentSearch] = useState('');
+  const agentTerm = useDebouncedValue(agentSearch);
+  const [page, setPage] = useState(0);
+  const admin = useAuthStore(s => s.role === 'ROLE_ADMIN');
+  const client = useQueryClient();
   const navigate = useNavigate();
-  const { role } = useAuthStore();
-  const isAgent = role === 'ROLE_AGENT' || role === 'ROLE_ADMIN';
-
-  const { data: customer, isLoading } = useQuery({
-    queryKey: ['customer', id],
-    queryFn: () => customerService.getCustomerById(Number(id)),
-    enabled: isAgent && !!id,
-  });
-
-  if (!isAgent) {
-    return <div className="p-8 text-center text-red-500">Access Denied</div>;
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 text-foreground/50">
-        <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary-500" />
-        <p>Loading customer details...</p>
-      </div>
-    );
-  }
-
-  if (!customer) {
-    return (
-      <div className="p-8 text-center text-foreground/60">
-        Customer not found.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="outline" onClick={() => navigate('/customers')} className="px-3">
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">
-              {customer.firstName} {customer.lastName}
-            </h1>
-            <p className="text-foreground/60">Customer ID: {customer.id}</p>
-          </div>
-        </div>
-        <Badge variant={customer.enabled ? "success" : "destructive"}>
-          {customer.enabled ? "Active Account" : "Inactive Account"}
-        </Badge>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <Activity className="w-5 h-5 mr-2 text-primary-500" />
-              Contact Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center text-foreground/80">
-              <Mail className="w-5 h-5 mr-3 text-foreground/40" />
-              {customer.email}
-            </div>
-            <div className="flex items-center text-foreground/80">
-              <Phone className="w-5 h-5 mr-3 text-foreground/40" />
-              {customer.phoneNumber || 'Not provided'}
-            </div>
-            <div className="flex items-start text-foreground/80">
-              <MapPin className="w-5 h-5 mr-3 mt-1 text-foreground/40" />
-              <span>{customer.address || 'Not provided'}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <Shield className="w-5 h-5 mr-2 text-primary-500" />
-              Personal Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center text-foreground/80">
-              <Calendar className="w-5 h-5 mr-3 text-foreground/40" />
-              DOB: {customer.dateOfBirth ? new Date(customer.dateOfBirth).toLocaleDateString() : 'Not provided'}
-            </div>
-            <div className="flex items-center text-foreground/80">
-              <span className="font-semibold w-24">National ID:</span>
-              {customer.nationalId || 'Not provided'}
-            </div>
-            <div className="flex items-center text-foreground/80">
-              <span className="font-semibold w-24">Occupation:</span>
-              {customer.occupation || 'Not provided'}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-};
+  const customer = useQuery({ queryKey: ['customer', id], queryFn: () => customerService.getCustomerById(id), enabled: Number.isSafeInteger(id) && id > 0 });
+  const policies = useQuery({ queryKey: ['policies', 'customer', id, page], queryFn: () => policyService.getPoliciesByCustomer(id, page, 5), enabled: !!customer.data });
+  const team = useQuery({ queryKey: ['team', 'assignment', agentTerm], queryFn: async () => (await api.get<ApiResponse<PaginatedResponse<TeamMember>>>('/team', { params: { size: 30, search: agentTerm, role: 'ROLE_AGENT', enabled: true } })).data.data, enabled: admin });
+  const assignment = useMutation({ mutationFn: () => api.patch(`/customers/${id}/agent`, null, { params: { agentId } }), onSuccess: () => { setAgentId(''); void client.invalidateQueries(); } });
+  const access = useMutation({ mutationFn: () => api.patch(`/customers/${id}/enabled`, null, { params: { enabled: !customer.data?.enabled } }), onSuccess: () => { setConfirm(false); void client.invalidateQueries(); } });
+  if (!Number.isSafeInteger(id) || id < 1) return <EmptyState title="That customer link is invalid" description="Return to the customer workspace to choose a profile." action={<Button onClick={() => navigate('/customers')}>Back to customers</Button>} />;
+  if (customer.isPending) return <LoadingState />;
+  if (customer.error) return <ErrorState error={customer.error} retry={() => void customer.refetch()} />;
+  const c = customer.data;
+  return <div className="page-stack"><PageHeader eyebrow={`Customer profile / #${c.id}`} title={`${c.firstName} ${c.lastName}`} description={`${c.email} · Customer since ${date(c.createdAt)}`} actions={<><Button variant="outline" onClick={() => navigate('/customers')}><ArrowLeft size={14} />Customers</Button><Button disabled={!c.enabled} onClick={() => navigate(`/dashboard/policies/new?customerId=${c.id}`)}><Plus size={14} />Create policy</Button></>} /><div className="stat-grid"><div className="stat-card"><p className="stat-top">Policies</p><p className="stat-value">{c.totalPolicies}</p><p className="stat-detail">Across all statuses</p></div><div className="stat-card"><p className="stat-top">Claims</p><p className="stat-value">{c.totalClaims}</p><p className="stat-detail">Lifetime submissions</p></div><div className="stat-card"><p className="stat-top">Assigned agent</p><p className="text-base font-medium mt-5 mb-3">{c.agentName || 'Unassigned'}</p><p className="stat-detail">Customer relationship owner</p></div><div className="stat-card"><p className="stat-top">Account access</p><div className="mt-5 mb-3"><Badge variant={c.enabled ? 'success' : 'default'}>{c.enabled ? 'Enabled' : 'Disabled'}</Badge></div><p className="stat-detail">{c.enabled ? 'Can sign in to their workspace' : 'Sign-in is disabled'}</p></div></div><div className="dashboard-columns"><section className="panel"><div className="panel-header"><div><h2>The person behind the policy</h2><p>Contact and profile information</p></div><Button variant="outline" size="sm" onClick={() => setEdit(true)}><Pencil size={13} />Edit profile</Button></div><div className="panel-body"><dl className="detail-grid">{[['Phone', c.phoneNumber], ['Date of birth', c.dateOfBirth ? `${date(c.dateOfBirth)} · ${c.age} years` : null], ['Address', c.address], ['Occupation', c.occupation], ['National ID', c.nationalId], ['Emergency contact', c.emergencyContactName], ['Emergency phone', c.emergencyContactPhone], ['Assigned agent', c.agentName]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl></div></section><aside className="page-stack"><div className="quote-card"><Activity size={24} className="text-primary-600" /><h2 className="text-lg font-medium mt-4">Context makes better cover.</h2><p>Assess this customer’s risk from their age, active coverage, and approved claim history before issuing a new quote.</p><Button className="w-full mt-5" variant="outline" onClick={() => navigate(`/risk?customerId=${id}`)}>View risk assessment<ArrowUpRight size={14} /></Button></div>{admin && <section className="panel"><div className="panel-header"><h2>Administration</h2><Shield size={16} className="text-primary-600" /></div><div className="panel-body space-y-5"><div className="field"><label htmlFor="agent-search">Find an agent</label><input id="agent-search" value={agentSearch} onChange={event => { setAgentSearch(event.target.value); setAgentId(''); }} placeholder="Search name or email…" /></div><div className="field"><label htmlFor="assign-agent">Assign an enabled agent</label><select id="assign-agent" value={agentId} onChange={e => setAgentId(e.target.value)}><option value="">Choose an agent</option>{team.data?.content.filter(m => m.role === 'ROLE_AGENT' && m.enabled).map(m => <option value={m.id} key={m.id}>{m.firstName} {m.lastName}</option>)}</select></div>{team.error && <ErrorState error={team.error} />}{assignment.error && <ErrorState error={assignment.error} />}{assignment.isSuccess && <p role="status" className="text-xs text-primary-600">Agent assignment updated.</p>}<Button variant="outline" className="w-full" disabled={!agentId} isLoading={assignment.isPending} onClick={() => assignment.mutate()}>Save assignment</Button><div className="border-t border-border pt-5"><p className="field-hint mb-3">{c.enabled ? 'Disable sign-in while retaining the customer’s policy and claim records.' : 'Restore sign-in with their existing password. Old sessions remain signed out.'}</p><Button variant="outline" className="w-full" onClick={() => { access.reset(); setConfirm(true); }}>{c.enabled ? 'Disable customer access' : 'Restore customer access'}</Button></div></div></section>}</aside></div><section className="panel"><div className="panel-header"><div><h2>Policy portfolio</h2><p>Coverage associated with this customer</p></div><Shield size={18} className="text-primary-600" /></div>{policies.isPending ? <LoadingState /> : policies.error ? <ErrorState error={policies.error} retry={() => void policies.refetch()} /> : !policies.data?.content.length ? <EmptyState title="A portfolio waiting to begin" description="Create a policy to start protecting this customer." /> : <div className="overflow-x-auto"><table className="data-table" aria-label="Customer policies"><thead><tr><th scope="col">Policy</th><th scope="col">Coverage</th><th scope="col">Premium</th><th scope="col">Status</th></tr></thead><tbody>{policies.data.content.map(p => <tr key={p.id}><td><p className="table-primary">{p.policyName}</p><p className="table-secondary">{p.policyNumber}</p></td><td>{money(p.coverageAmount)}</td><td>{money(p.premiumAmount)} / {p.premiumFrequency.toLowerCase().replaceAll('_', ' ')}</td><td><StatusBadge status={p.status} /></td></tr>)}</tbody></table></div>}{policies.data && <Pagination page={page} totalPages={policies.data.totalPages} total={policies.data.totalElements} onChange={setPage} />}</section><Dialog open={edit} onClose={() => setEdit(false)} title="Keep the details current." description={`${c.firstName} ${c.lastName}`}>{edit && <ProfileEditor customer={c} />}</Dialog><Dialog open={confirm} onClose={() => { if (!access.isPending) setConfirm(false); }} title={c.enabled ? 'Disable customer access?' : 'Restore customer access?'} description={`${c.firstName} ${c.lastName} · ${c.email}`}><p className="text-xs text-foreground/60 leading-6">{c.enabled ? 'Their existing sessions will be invalidated. Policies and claims remain in the system.' : 'The customer can sign in again with their current password.'}</p>{access.error && <div className="mt-4"><ErrorState error={access.error} /></div>}<div className="dialog-actions"><Button variant="outline" disabled={access.isPending} onClick={() => setConfirm(false)}>Cancel</Button><Button variant={c.enabled ? 'danger' : 'primary'} isLoading={access.isPending} onClick={() => access.mutate()}>Confirm {c.enabled ? 'disable' : 'restore'}</Button></div></Dialog></div>;
+}

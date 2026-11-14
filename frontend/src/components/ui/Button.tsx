@@ -32,12 +32,15 @@ export const Button = ({
   isLoading = false,
   className = '',
   disabled,
+  type = 'button',
   ...props
 }: ButtonProps) => {
   return (
     <button
       className={`inline-flex items-center justify-center font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500/50 disabled:opacity-60 disabled:pointer-events-none ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
       disabled={isLoading || disabled}
+      type={type}
+      aria-busy={isLoading || undefined}
       {...props}
     >
       {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
