@@ -44,6 +44,8 @@ public class CustomerResponse {
     private String email;
     private Role role;
     private boolean enabled;
+    private Long agentId;
+    private String agentName;
 
     // Summary counts (loaded via separate count queries, not lazy collections)
     private long totalPolicies;

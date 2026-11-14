@@ -81,6 +81,12 @@ public class User implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private long version;
+
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion;
+
     /**
      * @Column: Customizes the column mapping.
      * nullable = false → NOT NULL constraint in DB schema

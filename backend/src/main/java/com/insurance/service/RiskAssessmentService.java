@@ -78,6 +78,7 @@ public class RiskAssessmentService {
 
         // ─── Calculate individual component scores ────────────────────────
         com.insurance.security.RecordAccess.requireCustomerAccess(customer);
+        if (customer.getDateOfBirth() == null) throw new com.insurance.exception.BusinessRuleException("Add the customer's date of birth before assessing risk.");
         int ageScore = calculateAgeScore(customer.getAge());
         int coverageScore = calculateCoverageScore(customerId);
         int claimHistoryScore = calculateClaimHistoryScore(customerId);

@@ -27,11 +27,13 @@ public class PolicyRequest {
     @NotNull(message = "Policy type is required")
     private PolicyType policyType;
 
+    @Size(max = 3000)
     private String description;
 
     @NotNull(message = "Coverage amount is required")
     @DecimalMin(value = "1000.00", message = "Coverage amount must be at least 1000")
     @DecimalMax(value = "100000000.00", message = "Coverage amount cannot exceed 100,000,000")
+    @Digits(integer = 9, fraction = 2, message = "Coverage supports at most two decimal places")
     private BigDecimal coverageAmount;
 
     @NotNull(message = "Start date is required")

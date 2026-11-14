@@ -66,7 +66,7 @@ public class ClaimController {
             @RequestParam(defaultValue = "desc") String direction
     ) {
         Sort sort = direction.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Page<ClaimResponse> claims = claimService.getAllClaims(status, PageRequest.of(page, size, sort));
+        Page<ClaimResponse> claims = claimService.getAllClaims(status, Paging.page(page, size, sortBy, direction, "submittedAt", "id", "claimAmount", "status"));
         return ResponseEntity.ok(ApiResponse.success("Claims retrieved successfully.", claims, 200));
     }
 
@@ -86,7 +86,7 @@ public class ClaimController {
             @RequestParam(defaultValue = "10") int size
     ) {
         Page<ClaimResponse> claims = claimService.getClaimsByPolicy(
-                policyId, PageRequest.of(page, size, Sort.by("submittedAt").descending())
+                policyId, Paging.page(page, size, "submittedAt", "desc", "submittedAt")
         );
         return ResponseEntity.ok(ApiResponse.success("Policy claims retrieved.", claims, 200));
     }
@@ -119,7 +119,7 @@ public class ClaimController {
     }
 
     @PostMapping("/{id}/withdraw")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('ROLE_CUSTOMER')")
     @Operation(summary = "Withdraw a PENDING claim (customer only, own claims)")
     public ResponseEntity<ApiResponse<ClaimResponse>> withdrawClaim(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Claim WITHDRAWN successfully.", claimService.withdrawClaim(id), 200));

@@ -71,7 +71,7 @@ public class ClaimService {
         log.info("Submitting claim for policy: {}", request.getPolicyId());
 
         // ─── RULE 1: Policy must exist ───────────────────────────────────
-        Policy policy = policyRepository.findById(request.getPolicyId())
+        Policy policy = policyRepository.lockById(request.getPolicyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Policy", "id", request.getPolicyId()));
 
         // ─── RULE 2: Policy must be ACTIVE and in force ──────────────────
@@ -170,10 +170,8 @@ public class ClaimService {
 
         Page<Claim> claims;
         if (isAdminOrAgent) {
-            if (status != null) {
-                 // Note: this uses findAll and then filters, but realistically we might need another repo method. For simplicity of the scope we will just let it findAll and ignore status for agents (actually we should add status + agent filter). We'll omit status filtering for agents for now to match old behavior where it didn't filter.
-            }
-            claims = claimRepository.findAllByAgentId(agentId, pageable);
+            claims = status == null ? claimRepository.findAllByAgentId(agentId, pageable)
+                    : claimRepository.findAllByAgentIdAndStatus(agentId, status, pageable);
         } else {
             Customer customer = getCurrentCustomer();
             claims = (status != null)
@@ -246,7 +244,7 @@ public class ClaimService {
         claim.setReviewedAt(LocalDateTime.now());
 
         Claim approved = claimRepository.save(claim);
-        log.info("Claim {} APPROVED. Notes: {}", claim.getClaimNumber(), review.getReviewNotes());
+        log.info("Claim {} APPROVED", claim.getClaimNumber());
 
         return claimMapper.toResponse(approved);
     }
@@ -267,7 +265,7 @@ public class ClaimService {
         claim.setReviewedAt(LocalDateTime.now());
 
         Claim rejected = claimRepository.save(claim);
-        log.info("Claim {} REJECTED. Reason: {}", claim.getClaimNumber(), review.getReviewNotes());
+        log.info("Claim {} REJECTED", claim.getClaimNumber());
 
         return claimMapper.toResponse(rejected);
     }
@@ -340,17 +338,7 @@ public class ClaimService {
      * Example: CLM-20240515-00042
      */
     private String generateClaimNumber() {
-        String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        int randomSuffix = new Random().nextInt(99999) + 1;
-        String claimNumber = String.format("CLM-%s-%05d", dateStr, randomSuffix);
-
-        int attempts = 0;
-        while (claimRepository.existsByClaimNumber(claimNumber) && attempts < 10) {
-            randomSuffix = new Random().nextInt(99999) + 1;
-            claimNumber = String.format("CLM-%s-%05d", dateStr, randomSuffix);
-            attempts++;
-        }
-        return claimNumber;
+        return "CLM-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
+            + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(java.util.Locale.ROOT);
     }
 }
-

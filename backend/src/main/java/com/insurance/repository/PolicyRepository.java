@@ -19,6 +19,19 @@ import java.util.Optional;
  */
 @Repository
 public interface PolicyRepository extends JpaRepository<Policy, Long> {
+    @Query("""
+        SELECT p FROM Policy p LEFT JOIN p.customer.agent a
+        WHERE (:customerId IS NULL OR p.customer.id = :customerId)
+        AND (:agentId IS NULL OR a.id = :agentId)
+        AND (:status IS NULL OR p.status = :status)
+        AND (LOWER(p.policyName) LIKE LOWER(CONCAT('%', :search, '%'))
+          OR LOWER(p.policyNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+          OR LOWER(p.customer.user.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
+          OR LOWER(p.customer.user.lastName) LIKE LOWER(CONCAT('%', :search, '%')))
+        """)
+    Page<Policy> searchVisiblePolicies(@Param("search") String search, @Param("customerId") Long customerId,
+        @Param("agentId") Long agentId, @Param("status") PolicyStatus status, Pageable pageable);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Policy p WHERE p.id = :id")
     Optional<Policy> lockById(@Param("id") Long id);
@@ -54,6 +67,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
      * Counts policies by customer (used in customer detail view).
      */
     long countByCustomerId(Long customerId);
+    long countByCustomerIdAndStatus(Long customerId, PolicyStatus status);
 
     long countByCustomer_AgentId(Long agentId);
     long countByCustomer_AgentIdAndStatus(Long agentId, PolicyStatus status);
@@ -100,7 +114,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
      * cached entities instead of the updated DB data.
      */
     @Modifying(clearAutomatically = true)
-    @Query("UPDATE Policy p SET p.status = 'EXPIRED' WHERE p.status = 'ACTIVE' AND p.endDate < :today")
+    @Query("UPDATE Policy p SET p.status = 'EXPIRED', p.version = p.version + 1, p.updatedAt = CURRENT_TIMESTAMP WHERE p.status = 'ACTIVE' AND p.endDate < :today")
     int expireActivePolicies(@Param("today") LocalDate today);
 
     /**

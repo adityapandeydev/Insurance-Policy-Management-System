@@ -100,6 +100,14 @@ public class PolicyService {
      * @param request Policy creation details
      * @return PolicyResponse with generated policy number and calculated premium
      */
+    public java.math.BigDecimal quotePolicy(PolicyRequest request) {
+        Customer customer = customerRepository.findById(request.getCustomerId())
+            .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", request.getCustomerId()));
+        com.insurance.security.RecordAccess.requireCustomerAccess(customer);
+        if (!request.getEndDate().isAfter(request.getStartDate())) throw new BusinessRuleException("End date must follow start date.");
+        return calculatePremium(request.getCoverageAmount(), request.getPolicyType(), customer, request.getPremiumFrequency());
+    }
+
     public PolicyResponse createPolicy(PolicyRequest request) {
         log.info("Creating policy for customer: {}", request.getCustomerId());
 
@@ -159,7 +167,7 @@ public class PolicyService {
      * @return Page of PolicyResponse
      */
     @Transactional(readOnly = true)
-    public Page<PolicyResponse> getAllPolicies(String searchTerm, Pageable pageable) {
+    public Page<PolicyResponse> getAllPolicies(String searchTerm, PolicyStatus status, Pageable pageable) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean isAdminOrAgent = auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
@@ -171,15 +179,9 @@ public class PolicyService {
             agentId = userRepository.findByEmail(auth.getName()).get().getId();
         }
 
-        Page<Policy> policies;
-        if (isAdminOrAgent) {
-            policies = (searchTerm != null && !searchTerm.isBlank())
-                    ? policyRepository.searchPolicies(searchTerm.trim(), agentId, pageable)
-                    : policyRepository.findAllByAgentId(agentId, pageable);
-        } else {
-            Customer customer = getCurrentCustomer();
-            policies = policyRepository.findByCustomerId(customer.getId(), pageable);
-        }
+        Long customerId = isAdminOrAgent ? null : getCurrentCustomer().getId();
+        Page<Policy> policies = policyRepository.searchVisiblePolicies(
+            searchTerm == null ? "" : searchTerm.trim(), customerId, agentId, status, pageable);
 
         return policies.map(p -> enrichWithClaimCounts(policyMapper.toResponse(p)));
     }
@@ -406,19 +408,8 @@ public class PolicyService {
      * Uses a simple random suffix. In production, use a DB sequence or UUID.
      */
     private String generatePolicyNumber() {
-        String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        int randomSuffix = new Random().nextInt(99999) + 1;
-        String policyNumber = String.format("POL-%s-%05d", dateStr, randomSuffix);
-
-        // Ensure uniqueness (retry if collision)
-        int attempts = 0;
-        while (policyRepository.findByPolicyNumber(policyNumber).isPresent() && attempts < 10) {
-            randomSuffix = new Random().nextInt(99999) + 1;
-            policyNumber = String.format("POL-%s-%05d", dateStr, randomSuffix);
-            attempts++;
-        }
-
-        return policyNumber;
+        return "POL-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
+            + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(java.util.Locale.ROOT);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -440,6 +431,7 @@ public class PolicyService {
      * use ShedLock or Quartz to prevent multiple instances from running
      * the same scheduled job simultaneously (race condition).
      */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Scheduled(cron = "0 0 0 * * *")  // midnight daily
     @Transactional
     public void expireOverduePolicies() {
@@ -474,7 +466,7 @@ public class PolicyService {
      */
     private PolicyResponse enrichWithClaimCounts(PolicyResponse response) {
         if (response.getId() != null) {
-            response.setTotalClaims(claimRepository.findByPolicyId(response.getId()).size());
+            response.setTotalClaims(claimRepository.countByPolicyId(response.getId()));
             response.setApprovedClaims(claimRepository.countByPolicyIdAndStatus(response.getId(), com.insurance.enums.ClaimStatus.APPROVED));
         }
         return response;

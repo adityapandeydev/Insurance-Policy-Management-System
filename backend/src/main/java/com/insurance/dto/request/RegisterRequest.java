@@ -1,6 +1,6 @@
 package com.insurance.dto.request;
 
-import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -41,13 +41,15 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+    @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters")
     private String password;
 
+    @Pattern(regexp = "^[+]?[0-9]{10,15}$", message = "Phone number must be 10-15 digits")
     private String phoneNumber;
     
     private String dateOfBirth;
     
+    @Size(max = 500)
     private String address;
     
     private String role;

@@ -30,6 +30,7 @@ public class CustomerRequest {
     private String phoneNumber;
 
     @NotBlank(message = "Address is required")
+    @Size(max = 500)
     private String address;
 
     @NotNull(message = "Date of birth is required")
@@ -39,10 +40,12 @@ public class CustomerRequest {
     @Size(max = 50, message = "National ID must not exceed 50 characters")
     private String nationalId;
 
+    @Size(max = 200)
     private String emergencyContactName;
 
     @Pattern(regexp = "^[+]?[0-9]{10,15}$", message = "Emergency contact phone must be 10-15 digits")
     private String emergencyContactPhone;
 
+    @Size(max = 100)
     private String occupation;
 }

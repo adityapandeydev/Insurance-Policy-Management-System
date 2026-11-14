@@ -121,6 +121,7 @@ public class CustomerService {
     public CustomerResponse createCustomerByAgent(com.insurance.dto.request.RegisterRequest request) {
         log.info("Creating customer by agent for email: {}", request.getEmail());
         User currentAgent = getCurrentAuthenticatedUser();
+        if (request.getPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new BusinessRuleException("Password must not exceed 72 UTF-8 bytes.");
 
         if (userRepository.existsByEmail(request.getEmail().toLowerCase(java.util.Locale.ROOT).trim())) {
             throw new BusinessRuleException("An account with email '" + request.getEmail() + "' already exists.");
@@ -140,9 +141,9 @@ public class CustomerService {
                 .user(savedUser)
                 .phoneNumber(request.getPhoneNumber())
                 .dateOfBirth(request.getDateOfBirth() != null && !request.getDateOfBirth().isEmpty() ? 
-                             java.time.LocalDate.parse(request.getDateOfBirth()) : null)
+                             AuthService.validatedDateOfBirth(request.getDateOfBirth()) : null)
                 .address(request.getAddress())
-                .agent(currentAgent)
+                .agent(currentAgent.getRole() == Role.ROLE_AGENT ? currentAgent : userRepository.findFirstByRoleAndEnabledTrueOrderByIdAsc(Role.ROLE_AGENT).orElse(null))
                 .build();
         Customer savedCustomer = customerRepository.save(customer);
 
@@ -265,6 +266,22 @@ public class CustomerService {
      *
      * @param customerId Customer ID to delete
      */
+    public CustomerResponse assignAgent(Long customerId, Long agentId) {
+        Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
+        User agent = userRepository.findById(agentId).orElseThrow(() -> new ResourceNotFoundException("Agent", "id", agentId));
+        if (agent.getRole() != Role.ROLE_AGENT || !agent.isEnabled()) throw new BusinessRuleException("Choose an enabled agent.");
+        customer.setAgent(agent);
+        return enrichWithCounts(customerMapper.toResponse(customerRepository.save(customer)));
+    }
+
+    public CustomerResponse setCustomerEnabled(Long customerId, boolean enabled) {
+        Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
+        customer.getUser().setEnabled(enabled);
+        customer.getUser().setTokenVersion(customer.getUser().getTokenVersion() + 1);
+        userRepository.saveAndFlush(customer.getUser());
+        return enrichWithCounts(customerMapper.toResponse(customer));
+    }
+
     public void deleteCustomer(Long customerId) {
         log.info("Deleting customer with id: {}", customerId);
 
@@ -272,9 +289,7 @@ public class CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", customerId));
 
         // Disable the user account (soft delete)
-        User user = customer.getUser();
-        user.setEnabled(false);
-        userRepository.save(user);
+        setCustomerEnabled(customerId, false);
 
         log.info("Customer {} soft-deleted (user account disabled)", customerId);
     }

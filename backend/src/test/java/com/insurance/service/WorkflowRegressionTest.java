@@ -85,7 +85,7 @@ class WorkflowRegressionTest {
     }
     @Test void staffCanSubmitWithoutCustomerProfile() {
         authenticate("agent@example.com", "ROLE_AGENT");
-        when(policies.findById(1L)).thenReturn(Optional.of(policy(PolicyStatus.ACTIVE)));
+        when(policies.lockById(1L)).thenReturn(Optional.of(policy(PolicyStatus.ACTIVE)));
         when(claimMapper.toEntity(any())).thenReturn(new Claim());
         when(claims.save(any())).thenAnswer(i -> i.getArgument(0));
         claimService.submitClaim(ClaimRequest.builder().policyId(1L).claimAmount(BigDecimal.TEN)

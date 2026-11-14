@@ -42,6 +42,12 @@ public class PolicyController {
 
     private final PolicyService policyService;
 
+    @PostMapping("/quote")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<java.math.BigDecimal>> quote(@Valid @RequestBody PolicyRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Premium quoted.", policyService.quotePolicy(request), 200));
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_AGENT', 'ROLE_CUSTOMER')")
     @Operation(summary = "Create a new insurance policy")
@@ -58,13 +64,14 @@ public class PolicyController {
     @Operation(summary = "List all policies with pagination and search")
     public ResponseEntity<ApiResponse<Page<PolicyResponse>>> getAllPolicies(
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) PolicyStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction
     ) {
         Sort sort = direction.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Page<PolicyResponse> policies = policyService.getAllPolicies(search, PageRequest.of(page, size, sort));
+        Page<PolicyResponse> policies = policyService.getAllPolicies(search, status, Paging.page(page, size, sortBy, direction, "createdAt", "id", "policyName", "coverageAmount", "startDate", "endDate", "status"));
         return ResponseEntity.ok(ApiResponse.success("Policies retrieved successfully.", policies, 200));
     }
 
@@ -84,7 +91,7 @@ public class PolicyController {
             @RequestParam(defaultValue = "10") int size
     ) {
         Page<PolicyResponse> policies = policyService.getPoliciesByCustomer(
-                customerId, PageRequest.of(page, size, Sort.by("createdAt").descending())
+                customerId, Paging.page(page, size, "createdAt", "desc", "createdAt")
         );
         return ResponseEntity.ok(ApiResponse.success("Customer policies retrieved.", policies, 200));
     }

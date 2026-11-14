@@ -50,7 +50,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @param email The email address to search for
      * @return Optional containing the User if found, empty otherwise
      */
+    org.springframework.data.domain.Page<User> findByRoleIn(java.util.Collection<Role> roles, org.springframework.data.domain.Pageable pageable);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.role = 'ROLE_ADMIN' ORDER BY u.id")
+    java.util.List<User> lockAdministrators();
     Optional<User> findByEmail(String email);
+    Optional<User> findFirstByRoleAndEnabledTrueOrderByIdAsc(Role role);
 
     /**
      * Checks if a user with the given email already exists.

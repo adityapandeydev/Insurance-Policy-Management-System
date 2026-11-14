@@ -89,6 +89,9 @@ public class AuthService {
             );
         }
 
+        if (request.getPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessRuleException("Password must not exceed 72 UTF-8 bytes.");
+        }
         Role role = Role.ROLE_CUSTOMER;
 
 
@@ -108,10 +111,11 @@ public class AuthService {
         // ─── Step 2.5: Create the Customer profile (Only if CUSTOMER) ──────────
         if (role == Role.ROLE_CUSTOMER) {
             Customer customer = Customer.builder()
+                    .agent(userRepository.findFirstByRoleAndEnabledTrueOrderByIdAsc(Role.ROLE_AGENT).orElse(null))
                     .user(savedUser)
                     .phoneNumber(request.getPhoneNumber())
                     .dateOfBirth(request.getDateOfBirth() != null && !request.getDateOfBirth().isEmpty() ? 
-                                 LocalDate.parse(request.getDateOfBirth()) : null)
+                                 validatedDateOfBirth(request.getDateOfBirth()) : null)
                     .address(request.getAddress())
                     .build();
             customerRepository.save(customer);
@@ -176,6 +180,31 @@ public class AuthService {
      * needed by the client for authorization decisions. Large payloads
      * increase bandwidth usage (sent in every HTTP header).
      */
+    @Transactional
+    public AuthResponse changePassword(com.insurance.dto.request.PasswordChangeRequest request) {
+        String email = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByEmail(email).orElseThrow(() -> new BusinessRuleException("Account not found."));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) throw new BusinessRuleException("Your current password is incorrect.");
+        if (request.getNewPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new BusinessRuleException("Password must not exceed 72 UTF-8 bytes.");
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) throw new BusinessRuleException("Choose a new password that differs from the current password.");
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.saveAndFlush(user);
+        return buildAuthResponse(user, jwtService.generateToken(buildExtraClaims(user), user));
+    }
+
+    static LocalDate validatedDateOfBirth(String value) {
+        try {
+            LocalDate birth = LocalDate.parse(value);
+            if (!birth.isBefore(LocalDate.now()) || birth.isBefore(LocalDate.now().minusYears(120))) {
+                throw new BusinessRuleException("Date of birth must be in the past and within the last 120 years.");
+            }
+            return birth;
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new BusinessRuleException("Date of birth must use YYYY-MM-DD format.");
+        }
+    }
+
     private Map<String, Object> buildExtraClaims(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("role", user.getRole().name());

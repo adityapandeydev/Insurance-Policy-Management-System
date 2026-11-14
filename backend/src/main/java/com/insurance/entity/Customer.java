@@ -172,7 +172,7 @@ public class Customer {
      */
     public int getAge() {
         if (dateOfBirth == null) return 0;
-        return LocalDate.now().getYear() - dateOfBirth.getYear();
+        return java.time.Period.between(dateOfBirth, LocalDate.now()).getYears();
     }
 
     /**

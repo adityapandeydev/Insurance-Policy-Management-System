@@ -59,6 +59,8 @@ public interface CustomerMapper {
     @Mapping(source = "user.email", target = "email")
     @Mapping(source = "user.role", target = "role")
     @Mapping(source = "user.enabled", target = "enabled")
+    @Mapping(source = "agent.id", target = "agentId")
+    @Mapping(source = "agent.fullName", target = "agentName")
     @Mapping(target = "age", expression = "java(customer.getAge())")
     @Mapping(target = "totalPolicies", ignore = true)   // set in service layer (count query)
     @Mapping(target = "totalClaims", ignore = true)      // set in service layer (count query)
@@ -92,7 +94,7 @@ public interface CustomerMapper {
      * null fields in the request (implements PATCH semantics where only
      * provided fields are updated).
      */
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "policies", ignore = true)

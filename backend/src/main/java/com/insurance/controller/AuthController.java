@@ -93,6 +93,13 @@ public class AuthController {
      * @param request Login credentials (email, password)
      * @return 200 OK with AuthResponse (JWT token + user info)
      */
+    @PostMapping("/password")
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
+        @Valid @RequestBody com.insurance.dto.request.PasswordChangeRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Password changed. Other sessions have been signed out.", authService.changePassword(request), 200));
+    }
+
     @PostMapping("/login")
     @Operation(
         summary = "Login with email and password",

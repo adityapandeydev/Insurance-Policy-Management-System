@@ -48,6 +48,22 @@ import java.util.Map;
 @Slf4j
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+        org.springframework.web.bind.MissingServletRequestParameterException.class,
+        IllegalArgumentException.class})
+    public ResponseEntity<ApiResponse<Object>> malformedRequest(Exception exception) {
+        return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request. Check field types, values, and query parameters.", 400));
+    }
+
+    @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class,
+        org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+        org.springframework.dao.CannotAcquireLockException.class})
+    public ResponseEntity<ApiResponse<Object>> conflict(Exception exception) {
+        log.warn("Conflicting write: {}", exception.getClass().getSimpleName());
+        return ResponseEntity.status(409).body(ApiResponse.error("This record changed or conflicts with an existing record. Refresh and try again.", 409));
+    }
+
     // ════════════════════════════════════════════════════════════════════════
     // CUSTOM APPLICATION EXCEPTIONS
     // ════════════════════════════════════════════════════════════════════════

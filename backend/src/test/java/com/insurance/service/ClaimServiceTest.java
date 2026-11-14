@@ -107,7 +107,7 @@ class ClaimServiceTest {
         void shouldThrowWhenPolicyIsExpired() {
             // ARRANGE: expired policy
             mockActivePolicy.setStatus(PolicyStatus.EXPIRED);
-            given(policyRepository.findById(1L)).willReturn(Optional.of(mockActivePolicy));
+            given(policyRepository.lockById(1L)).willReturn(Optional.of(mockActivePolicy));
 
             // ACT + ASSERT
             assertThatThrownBy(() -> claimService.submitClaim(validClaimRequest))
@@ -119,7 +119,7 @@ class ClaimServiceTest {
         @DisplayName("Should throw exception when claiming against CANCELLED policy")
         void shouldThrowWhenPolicyIsCancelled() {
             mockActivePolicy.setStatus(PolicyStatus.CANCELLED);
-            given(policyRepository.findById(1L)).willReturn(Optional.of(mockActivePolicy));
+            given(policyRepository.lockById(1L)).willReturn(Optional.of(mockActivePolicy));
 
             assertThatThrownBy(() -> claimService.submitClaim(validClaimRequest))
                     .isInstanceOf(BusinessRuleException.class)
@@ -130,7 +130,7 @@ class ClaimServiceTest {
         @DisplayName("Should throw exception when claiming against PENDING policy")
         void shouldThrowWhenPolicyIsPending() {
             mockActivePolicy.setStatus(PolicyStatus.PENDING);
-            given(policyRepository.findById(1L)).willReturn(Optional.of(mockActivePolicy));
+            given(policyRepository.lockById(1L)).willReturn(Optional.of(mockActivePolicy));
 
             assertThatThrownBy(() -> claimService.submitClaim(validClaimRequest))
                     .isInstanceOf(BusinessRuleException.class);
@@ -146,7 +146,7 @@ class ClaimServiceTest {
         void shouldThrowWhenClaimExceedsCoverage() {
             // ARRANGE: claim amount > coverage amount
             validClaimRequest.setClaimAmount(new BigDecimal("999999")); // > 500000 coverage
-            given(policyRepository.findById(1L)).willReturn(Optional.of(mockActivePolicy));
+            given(policyRepository.lockById(1L)).willReturn(Optional.of(mockActivePolicy));
             given(customerRepository.findByUserEmail(anyString())).willReturn(Optional.of(mockCustomer));
 
             // ACT + ASSERT
@@ -160,14 +160,13 @@ class ClaimServiceTest {
         void shouldAllowClaimEqualToCoverage() {
             // ARRANGE: claim amount = coverage amount exactly
             validClaimRequest.setClaimAmount(new BigDecimal("500000"));
-            given(policyRepository.findById(1L)).willReturn(Optional.of(mockActivePolicy));
+            given(policyRepository.lockById(1L)).willReturn(Optional.of(mockActivePolicy));
             given(customerRepository.findByUserEmail(anyString())).willReturn(Optional.of(mockCustomer));
 
             Claim savedClaim = buildMockClaim();
             ClaimResponse claimResponse = new ClaimResponse();
             claimResponse.setClaimNumber("CLM-20240101-00001");
 
-            given(claimRepository.existsByClaimNumber(anyString())).willReturn(false);
             given(claimMapper.toEntity(any())).willReturn(savedClaim);
             given(claimRepository.save(any())).willReturn(savedClaim);
             given(claimMapper.toResponse(any())).willReturn(claimResponse);

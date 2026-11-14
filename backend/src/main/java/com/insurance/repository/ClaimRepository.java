@@ -27,6 +27,7 @@ import java.util.List;
  */
 @Repository
 public interface ClaimRepository extends JpaRepository<Claim, Long> {
+    long countByPolicyId(Long policyId);
     long countByPolicyIdAndStatus(Long policyId, ClaimStatus status);
     @Query("SELECT c FROM Claim c WHERE (:agentId IS NULL OR c.customer.agent.id = :agentId) AND c.status = :status")
     Page<Claim> findAllByAgentIdAndStatus(@Param("agentId") Long agentId, @Param("status") ClaimStatus status, Pageable pageable);
@@ -64,6 +65,7 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
      * Dashboard: total claims for a specific customer.
      */
     long countByCustomerId(Long customerId);
+    long countByCustomerIdAndStatus(Long customerId, ClaimStatus status);
 
     long countByCustomer_AgentId(Long agentId);
     long countByCustomer_AgentIdAndStatus(Long agentId, ClaimStatus status);

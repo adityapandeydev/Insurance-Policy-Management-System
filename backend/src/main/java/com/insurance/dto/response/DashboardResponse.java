@@ -28,6 +28,7 @@ public class DashboardResponse {
 
     // Customer metrics
     private long totalCustomers;
+    private java.math.BigDecimal totalCoverage;
 
     // Policy metrics
     private long totalPolicies;

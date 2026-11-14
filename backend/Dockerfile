@@ -72,6 +72,7 @@ COPY --from=build /app/target/*.jar app.jar
 RUN mkdir -p logs && chown -R insurance:insurance /app
 
 # Switch to non-root user
+ENV SPRING_PROFILES_ACTIVE=docker
 USER insurance
 
 # EXPOSE: Documents which port the container listens on
@@ -97,5 +98,5 @@ ENTRYPOINT ["java", \
     "-XX:MaxRAMPercentage=75.0", \
     "-XX:+UseG1GC", \
     "-Djava.security.egd=file:/dev/./urandom", \
-    "-Dspring.profiles.active=docker", \
     "-jar", "app.jar"]
+

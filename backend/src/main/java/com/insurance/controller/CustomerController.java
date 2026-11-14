@@ -118,7 +118,7 @@ public class CustomerController {
                 : Sort.by(sortBy).descending();
 
         Page<CustomerResponse> customers = customerService.getAllCustomers(
-                search, PageRequest.of(page, size, sort)
+                search, Paging.page(page, size, sortBy, direction, "createdAt", "id", "updatedAt")
         );
         return ResponseEntity.ok(ApiResponse.success("Customers retrieved successfully.", customers, 200));
     }
@@ -157,6 +157,18 @@ public class CustomerController {
      * Soft-deletes a customer (disables their account).
      * ADMIN only.
      */
+    @PatchMapping("/{id}/agent")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<CustomerResponse>> assignAgent(@PathVariable Long id, @RequestParam Long agentId) {
+        return ResponseEntity.ok(ApiResponse.success("Agent assignment updated.", customerService.assignAgent(id, agentId), 200));
+    }
+
+    @PatchMapping("/{id}/enabled")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<CustomerResponse>> setEnabled(@PathVariable Long id, @RequestParam boolean enabled) {
+        return ResponseEntity.ok(ApiResponse.success("Customer account updated.", customerService.setCustomerEnabled(id, enabled), 200));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Operation(summary = "Delete (soft-disable) a customer account")

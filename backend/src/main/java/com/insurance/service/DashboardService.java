@@ -67,6 +67,28 @@ public class DashboardService {
         boolean isAgent = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_AGENT"));
 
+        boolean isCustomer = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
+        if (isCustomer) {
+            var customer = customerRepository.findByUserEmail(authentication.getName())
+                .orElseThrow(() -> new com.insurance.exception.ResourceNotFoundException("Customer profile", "email", authentication.getName()));
+            Long id = customer.getId();
+            var customerPolicies = policyRepository.findByCustomerId(id);
+            java.math.BigDecimal coverage = customerPolicies.stream().filter(p -> p.isActiveAndInForce())
+                .map(p -> p.getCoverageAmount()).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            return DashboardResponse.builder().totalCustomers(1).totalPolicies(policyRepository.countByCustomerId(id))
+                .activePolicies(policyRepository.countByCustomerIdAndStatus(id, PolicyStatus.ACTIVE))
+                .pendingPolicies(policyRepository.countByCustomerIdAndStatus(id, PolicyStatus.PENDING))
+                .expiredPolicies(policyRepository.countByCustomerIdAndStatus(id, PolicyStatus.EXPIRED))
+                .cancelledPolicies(policyRepository.countByCustomerIdAndStatus(id, PolicyStatus.CANCELLED))
+                .totalClaims(claimRepository.countByCustomerId(id))
+                .pendingClaims(claimRepository.countByCustomerIdAndStatus(id, ClaimStatus.PENDING))
+                .claimsUnderReview(claimRepository.countByCustomerIdAndStatus(id, ClaimStatus.UNDER_REVIEW))
+                .approvedClaims(claimRepository.countByCustomerIdAndStatus(id, ClaimStatus.APPROVED))
+                .rejectedClaims(claimRepository.countByCustomerIdAndStatus(id, ClaimStatus.REJECTED))
+                .totalCoverage(coverage).generatedAt(LocalDateTime.now()).build();
+        }
+
         if (isAgent) {
             User user = (User) authentication.getPrincipal();
             Long agentId = user.getId();

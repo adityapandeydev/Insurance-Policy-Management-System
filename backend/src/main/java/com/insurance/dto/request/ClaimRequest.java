@@ -28,6 +28,7 @@ public class ClaimRequest {
 
     @NotNull(message = "Claim amount is required")
     @DecimalMin(value = "1.00", message = "Claim amount must be at least 1.00")
+    @Digits(integer = 9, fraction = 2, message = "Claim amount supports at most two decimal places")
     private BigDecimal claimAmount;
 
     @NotNull(message = "Incident date is required")

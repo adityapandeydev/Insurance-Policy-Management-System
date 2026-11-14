@@ -120,6 +120,8 @@ public class JwtService {
             UserDetails userDetails,
             long expiration
     ) {
+        extraClaims = new HashMap<>(extraClaims);
+        if (userDetails instanceof com.insurance.entity.User user) extraClaims.put("tokenVersion", user.getTokenVersion());
         return Jwts.builder()
                 // Standard "subject" claim: the username (email in our case)
                 .subject(userDetails.getUsername())
@@ -152,7 +154,10 @@ public class JwtService {
      */
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        boolean isValid = username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        Number tokenVersion = extractClaim(token, claims -> claims.get("tokenVersion", Number.class));
+        boolean currentSession = !(userDetails instanceof com.insurance.entity.User user)
+            || (tokenVersion == null ? 0 : tokenVersion.longValue()) == user.getTokenVersion();
+        boolean isValid = username.equals(userDetails.getUsername()) && !isTokenExpired(token) && currentSession;
 
         if (!isValid) {
             log.warn("JWT token validation failed for user: {}", userDetails.getUsername());
