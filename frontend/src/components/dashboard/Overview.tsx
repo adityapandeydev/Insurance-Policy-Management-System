@@ -26,7 +26,7 @@ export function Overview({ customer }: { customer: boolean }) {
   const m = metrics.data;
   const policyPath = customer ? '/policies' : '/policies/all';
   const claimPath = customer ? '/claims' : '/claims/queue';
-  const segments = [{ title: 'Active', count: m.activePolicies, color: '#557b47' }, { title: 'Pending', count: m.pendingPolicies, color: '#d3be7c' }, { title: 'Expired', count: m.expiredPolicies, color: '#b3bfaf' }, { title: 'Cancelled', count: m.cancelledPolicies, color: '#e1e6dc' }];
+  const segments = [{ title: 'Active', count: m.activePolicies, color: '#2f6bff' }, { title: 'Pending', count: m.pendingPolicies, color: '#d8cbb3' }, { title: 'Expired', count: m.expiredPolicies, color: '#918776' }, { title: 'Cancelled', count: m.cancelledPolicies, color: '#b5afa4' }];
   let cumulative = 0;
   const stops = segments.map(s => { const start = cumulative; cumulative += m.totalPolicies ? s.count / m.totalPolicies * 100 : 0; return `${s.color} ${start}% ${cumulative}%`; });
   const firstName = username?.split('@')[0].split(/[.\s]/)[0] || 'there';
