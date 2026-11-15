@@ -1,291 +1,131 @@
-# 🛡️ Insurance Policy Management System
+# SecureInsure
 
-A **production-quality enterprise Insurance Platform** built with Java 21, Spring Boot 3.x, and PostgreSQL. Demonstrates real-world backend architecture including JWT authentication, role-based access control, automated risk assessment, and a scheduled policy expiry engine.
+A complete local insurance workspace with a React interface, Spring Boot API, and PostgreSQL persistence. Customers manage their protection; agents manage assigned relationships and claims; administrators manage the organization and access.
 
----
+## Run with your existing database
 
-## 🏗️ Architecture
+Requirements: Java 21+ (also verified with Java 25), Maven, Node 24+, and PostgreSQL. Commands below start in the repository root.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    CLIENT (React/Postman)                │
-└──────────────────────────┬──────────────────────────────┘
-                           │ HTTP/HTTPS
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                  SPRING SECURITY LAYER                   │
-│  JwtAuthenticationFilter → SecurityContextHolder        │
-└──────────────────────────┬──────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────┐
-│              CONTROLLER LAYER (REST API)                 │
-│  AuthController │ CustomerController │ PolicyController  │
-│  ClaimController │ RiskController │ DashboardController  │
-└──────────────────────────┬──────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────┐
-│                   SERVICE LAYER                          │
-│  AuthService │ CustomerService │ PolicyService           │
-│  ClaimService │ RiskAssessmentService │ DashboardService │
-└──────────────────────────┬──────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────┐
-│         REPOSITORY LAYER (Spring Data JPA)              │
-│  UserRepo │ CustomerRepo │ PolicyRepo │ ClaimRepo        │
-└──────────────────────────┬──────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────┐
-│                  POSTGRESQL DATABASE                     │
-│   Managed by Flyway migrations (V1–V6)                  │
-└─────────────────────────────────────────────────────────┘
+1. Configure the database in `backend/.env`. This file is ignored by Git. Copy `backend/.env.example` for a new installation.
+2. Start the API:
+
+   ```powershell
+   cd backend
+   mvn spring-boot:run
+   ```
+
+3. In another terminal, start the interface:
+
+   ```powershell
+   cd frontend
+   bun install --frozen-lockfile
+   npm run dev
+   ```
+
+Open [the workspace](http://127.0.0.1:5173). The Vite server proxies `/api/v1` to the API at port 8080. Override `VITE_API_URL` only when deploying the interface against a different API origin. Configure that origin in `APP_ALLOWED_ORIGINS` on the API.
+
+For a packaged API, run `mvn package` inside `backend`, then:
+
+```powershell
+java '-Duser.timezone=Asia/Kolkata' -jar target/insurance-policy-management-1.0.0.jar
 ```
 
----
+Policy dates and the midnight expiry job use the JVM timezone. The supplied container sets Asia/Kolkata. Use the same timezone when running the standalone JAR.
 
-## 🚀 Tech Stack
+## Run the whole stack with Docker
 
-| Layer | Technology |
-|-------|-----------|
-| Language | Java 21 |
-| Framework | Spring Boot 3.x |
-| Security | Spring Security 6 + JWT (JJWT) |
-| Database | PostgreSQL 16 |
-| ORM | Spring Data JPA / Hibernate |
-| Migrations | Flyway |
-| Mapping | MapStruct |
-| Build | Maven |
-| API Docs | SpringDoc OpenAPI 3 / Swagger UI |
-| Testing | JUnit 5 + Mockito |
-| Containerization | Docker + Docker Compose |
-| Utilities | Lombok, BCrypt |
-
----
-
-## 📁 Project Structure
-
-```
-Insurance_Policy_Management/
-├── backend/                    ← Spring Boot application
-│   ├── src/main/java/com/insurance/
-│   │   ├── config/             ← ApplicationConfig, SecurityConfig, SwaggerConfig
-│   │   ├── controller/         ← REST controllers
-│   │   ├── dto/
-│   │   │   ├── request/        ← Incoming request DTOs
-│   │   │   └── response/       ← Outgoing response DTOs
-│   │   ├── entity/             ← JPA entities
-│   │   ├── enums/              ← Role, PolicyStatus, ClaimStatus, RiskLevel, PolicyType
-│   │   ├── exception/          ← Custom exceptions + GlobalExceptionHandler
-│   │   ├── mapper/             ← MapStruct mappers
-│   │   ├── repository/         ← Spring Data JPA repositories
-│   │   ├── security/           ← JWT service, filter, UserDetailsService
-│   │   └── service/            ← Business logic services
-│   ├── src/main/resources/
-│   │   ├── application.yml
-│   │   ├── application-docker.yml
-│   │   └── db/migration/       ← Flyway SQL migrations V1–V6
-│   ├── src/test/               ← JUnit 5 + Mockito test suite
-│   ├── Dockerfile              ← Multi-stage Docker build
-│   ├── docker-compose.yml      ← PostgreSQL + App services
-│   └── pom.xml
-├── frontend/                   ← React/Vite (coming soon)
-└── docs/                       ← Module documentation
-    ├── module-01-project-setup.md
-    ├── module-02-auth-security.md
-    └── module-03-to-07-core-domain.md
+```powershell
+docker compose up --build -d
 ```
 
----
+Open [the containerized workspace](http://localhost:8088). The API is available on port 8081 and the isolated PostgreSQL instance on port 5433, so the stack does not replace an existing local database on 5432. Data persists in the project-scoped `insurance_data` volume. `docker compose down` stops the stack and retains that volume.
 
-## 🗄️ Database Schema
+The root Compose stack is for local development. `backend/docker-compose.yml` remains available for the original backend-only setup.
 
-```
-users ─── customers ─── policies ─── claims
-              │
-              └─── risk_assessments
-```
+## Demo sign-in
 
-| Table | Description |
-|-------|-------------|
-| `users` | Authentication — credentials, role, enabled flag |
-| `customers` | Insurance profiles — demographics, contact, KYC |
-| `policies` | Insurance contracts — type, coverage, premium, status |
-| `claims` | Claim submissions — amount, status, review workflow |
-| `risk_assessments` | Risk profiles — age/coverage/history scores, risk level |
+The V6 demo accounts use **`password`**.
 
----
+| Workspace | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@insurance.com` | `password` |
+| Agent | `agent.sarah@insurance.com` | `password` |
+| Agent | `agent.mike@insurance.com` | `password` |
+| Customer | `john.doe@email.com` | `password` |
+| Customer | `jane.smith@email.com` | `password` |
 
-## 🔐 Authentication
+Existing accounts may have different passwords if changed previously. Public registration always creates a customer; administrators create staff from **Team & access**. New customers are assigned to the first enabled agent, when one exists. Administrators can reassign them from a customer profile.
 
-JWT-based stateless authentication with role hierarchy:
+## Workflows
 
-| Role | Access |
-|------|--------|
-| `ROLE_ADMIN` | Full system access including dashboard and user management |
-| `ROLE_AGENT` | Customer, policy, and claim management |
-| `ROLE_CUSTOMER` | Self-service: own profile, policies, and claims |
+- **Customer:** register → review profile → apply for coverage → agent activation → file a claim → track the review and decision.
+- **Agent:** create customer → assess risk → issue or edit a pending policy → activate → review claims → approve or reject with notes.
+- **Administrator:** all organization records, staff provisioning and suspension, customer access controls, and agent reassignment.
+- **Account security:** change a password from **Account & security**. Other sessions are invalidated. Disabled accounts cannot reuse tokens, including after access is restored.
 
-### Seeded Demo Users (from Flyway V6)
+Policy transitions:
 
-| Email | Password | Role |
-|-------|----------|------|
-| `admin@insurance.com` | `Password123!` | ADMIN |
-| `agent.sarah@insurance.com` | `Password123!` | AGENT |
-| `agent.mike@insurance.com` | `Password123!` | AGENT |
-| `john.doe@email.com` | `Password123!` | CUSTOMER |
-| `jane.smith@email.com` | `Password123!` | CUSTOMER |
-
----
-
-## 📊 Premium Calculation
-
-```
-Annual Premium = Coverage Amount × Base Rate × Risk Multiplier
-
-Base Rates:
-  LIFE:     0.5%   HEALTH: 1.0%
-  VEHICLE:  2.0%   PROPERTY: 0.8%
-  TRAVEL:   3.0%
-
-Risk Multipliers:
-  LOW: 1.0x  |  MEDIUM: 1.5x  |  HIGH: 2.0x
-
-Example: MEDIUM risk customer, HEALTH policy, 500,000 coverage, MONTHLY
-  Monthly Premium = 500,000 × 0.010 × 1.5 / 12 = ₹625/month
+```text
+PENDING ──→ ACTIVE ──→ EXPIRED
+   │           │
+   └───────────┴────→ CANCELLED
 ```
 
----
+Pending applications whose end dates pass are cancelled. Overdue active policies expire. Reconciliation runs at startup and midnight. Future-dated active policies cannot accept claims before their start date. Contract terms can only be edited while pending. Policies with claim history are retained.
 
-## ⚠️ Business Rules
+Claim transitions:
 
-### Policies
-- Status machine: `PENDING → ACTIVE → EXPIRED/CANCELLED`
-- Auto-expiry at midnight via `@Scheduled` cron job
-- Only `PENDING` or `CANCELLED` policies can be deleted
-
-### Claims
-1. Policy must be **ACTIVE** and in-force
-2. Claim amount **≤ coverage amount**
-3. Customer can only claim **own policies**
-4. Incident date **within policy period**
-5. `APPROVED`, `REJECTED`, `WITHDRAWN` are **terminal states** (immutable)
-
-### Risk Scoring
-- Recalculated on-demand via `/risk/assess/{customerId}`
-- Drives premium multipliers in real time
-
----
-
-## 🚀 Quick Start
-
-### Option 1: Docker Compose (Recommended)
-
-```bash
-cd backend
-docker-compose up --build
+```text
+PENDING ──→ UNDER_REVIEW ──→ APPROVED
+   │              └──────→ REJECTED
+   └──────→ WITHDRAWN
 ```
 
-App: http://localhost:8080/api/v1  
-Swagger: http://localhost:8080/api/v1/swagger-ui.html
+Review must start before a decision. Only the owning customer can withdraw a pending claim. Final decisions cannot change. Approved claims are serialized against the policy in PostgreSQL, and their combined value cannot exceed coverage. Optimistic versions reject competing stale writes.
 
-### Option 2: Local Development
+## Premiums and risk
 
-**Prerequisites:** Java 21, Maven, PostgreSQL 16 running on port 5432
+All amounts are INR, with paise preserved in financial displays. Premiums are calculated by the server; the client cannot supply a premium.
 
-1. Create the database:
-```sql
-CREATE DATABASE insurance_db;
+```text
+Annual premium = coverage × policy base rate × assessed risk multiplier
 ```
 
-2. Configure `backend/src/main/resources/application.yml`:
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/insurance_db
-    username: postgres
-    password: your-password
+Base rates: life 0.5%, health 1%, vehicle 2%, property 0.8%, travel 3%. Risk multipliers: low 1×, medium 1.5×, high 2×. Unassessed customers use medium risk. Monthly, quarterly, semiannual, and annual schedules are supported.
+
+Risk combines age (30%), active coverage (40%), and approved claim history (30%). Recalculate after profile, coverage, or claim changes. It informs future quotes; existing premiums stay fixed.
+
+This system records insurance applications and claim decisions. It does not charge premiums, transfer claim payouts, send email/SMS, or connect to external underwriting or KYC services.
+
+## Validation
+
+From `backend`:
+
+```powershell
+mvn verify
 ```
 
-3. Run:
-```bash
-cd backend
-mvn spring-boot:run
+The integration suite uses the configured project database. Ordinary HTTP fixtures roll back. The concurrency test deletes only its own uniquely identified fixtures. The migration test creates and removes only its own random schema. It never cleans the application's public schema. PostgreSQL must be running and the test database role must be allowed to create a schema.
+
+From `frontend`:
+
+```powershell
+npm test
+npm run lint
+npm run build
 ```
 
----
+The frontend tests cover session expiry, invalid identity, safe hydration, logout, financial formatting, and useful API errors. CI runs the backend suite against a separate PostgreSQL service and the frontend checks against Node 24.
 
-## 📖 API Documentation
 
-Swagger UI: `http://localhost:8080/api/v1/swagger-ui.html`
+## Database compatibility
 
-### Quick Reference
+Existing V1–V10 migration files are unchanged. The additive V7.1 compatibility migration supplies missing demo IDs required by V8/V10 on a fresh database. Flyway's out-of-order mode allows existing installations to apply this compatibility fix without rewriting their installed checksums. V11 adds workflow concurrency versions; V12 repairs invalid agent assignments; V13 adds account/session versions. The compatibility staff account is disabled and cannot sign in.
 
-```http
-# Authentication
-POST /api/v1/auth/register
-POST /api/v1/auth/login
+## Deployment configuration
 
-# Customers
-GET    /api/v1/customers
-GET    /api/v1/customers/me
-GET    /api/v1/customers/{id}
-POST   /api/v1/customers/{userId}/profile
-PUT    /api/v1/customers/{id}
-DELETE /api/v1/customers/{id}
+For a deployment outside your computer, activate the `production` Spring profile and supply `SPRING_DATASOURCE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, a random base64 `JWT_SECRET` of at least 32 bytes, and `APP_ALLOWED_ORIGINS`. The production profile requires these values and disables Swagger. Use HTTPS at the reverse proxy. Demo data and demo credentials are intended for local use.
 
-# Policies
-GET    /api/v1/policies
-POST   /api/v1/policies
-GET    /api/v1/policies/{id}
-PUT    /api/v1/policies/{id}
-PATCH  /api/v1/policies/{id}/status
-GET    /api/v1/policies/customer/{customerId}
+API health: [health endpoint](http://localhost:8080/api/v1/actuator/health). Local API reference: [Swagger](http://localhost:8080/api/v1/swagger-ui.html).
 
-# Claims
-GET    /api/v1/claims
-POST   /api/v1/claims
-POST   /api/v1/claims/{id}/review
-POST   /api/v1/claims/{id}/approve
-POST   /api/v1/claims/{id}/reject
-POST   /api/v1/claims/{id}/withdraw
-
-# Risk
-POST   /api/v1/risk/assess/{customerId}
-GET    /api/v1/risk/{customerId}
-
-# Dashboard
-GET    /api/v1/dashboard
-```
-
----
-
-## 🧪 Tests
-
-```bash
-cd backend
-mvn test
-```
-
-| Test Class | Coverage |
-|-----------|---------|
-| `AuthServiceTest` | Registration, login, BCrypt, role assignment |
-| `ClaimServiceTest` | All 7 business rules + terminal states |
-| `PolicyServiceTest` | Premium calculation for all types + @Scheduled |
-| `RiskAssessmentServiceTest` | Scoring algorithm + LOW/HIGH risk scenarios |
-
----
-
-## ⚙️ Environment Variables (Production)
-
-| Variable | Description |
-|----------|-------------|
-| `SPRING_DATASOURCE_URL` | PostgreSQL connection URL |
-| `POSTGRES_USER` | Database username |
-| `POSTGRES_PASSWORD` | Database password |
-| `JWT_SECRET` | Base64-encoded HMAC-SHA256 key (min 256 bits) |
-| `JWT_EXPIRATION` | Token validity in ms (default: 86400000 = 24h) |
-
----
-
-## 📄 License
-
-MIT License. See [LICENSE](LICENSE) for details.
+The UI uses system fonts and local assets, honors reduced motion, supports light/dark themes, and includes native modal focus management, mobile navigation focus containment, and `Ctrl/Cmd K` page navigation.
