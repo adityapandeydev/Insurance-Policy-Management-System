@@ -14,7 +14,7 @@
 spring:
   # ─── DATABASE (Docker network hostnames) ────────────────────────────
   # In Docker Compose, services communicate using their service names as hostnames.
-  # 'postgres' here refers to the service name in docker-compose.yml, not localhost.
+  # 'postgres' here refers to the service name in the root compose.yaml, not localhost.
   datasource:
     url: jdbc:postgresql://postgres:5432/insurance_db
     username: ${POSTGRES_USER:postgres}       # reads env var, falls back to 'postgres'

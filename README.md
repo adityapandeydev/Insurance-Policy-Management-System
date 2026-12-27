@@ -40,7 +40,7 @@ docker compose up --build -d
 
 Open [the containerized workspace](http://localhost:8088). The API is available on port 8081 and the isolated PostgreSQL instance on port 5433, so the stack does not replace an existing local database on 5432. Data persists in the project-scoped `insurance_data` volume. `docker compose down` stops the stack and retains that volume.
 
-The root Compose stack is for local development. `backend/docker-compose.yml` remains available for the original backend-only setup.
+The root Compose stack is the supported local container setup. To run only the API and database, use `docker compose up --build -d app` from the repository root.
 
 ## Demo sign-in
 
